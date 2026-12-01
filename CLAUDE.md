@@ -55,8 +55,12 @@ app/
                         read-only, member since, role tags, change password (current + new, same rules/checklist), Biometric sign-in (Passkeys:
                         devices with Remove, "Turn on for this device" from a password session); actions.ts also
                         switchRole + logout; photo/route.ts the user's avatar (?v= cache-buster from users.updated_at)
-  academic-semesters/    list (year filter) + register/edit (AcademicSemesterForm: year + semester radios, batch cards,
-                        teacher rows each with a SubjectMultiSelect posted as subjects-<teacherId>) + delete
+  academic-semesters/    list (year filter; amber warning icon + tooltip linking to the batches screen when a subject has no batch,
+                        `unassigned` in listAcademicSemesters) + register/edit (AcademicSemesterForm: year + semester radios, batch cards,
+                        teacher rows each with a SubjectMultiSelect posted as subjects-<teacherId>; edit footer has "Assign batches to
+                        subjects") + delete; [id]/batches = "Assign batches" (student-records style: hero with counts + Calendar booking
+                        Lottie, one card per subject with its teachers and SubjectBatchBinder; no subjects → get-things-done empty state
+                        linking back to the edit form; semesterSubjectBatches, actions require admin + subjectInSemester)
   student-records/      admin "Student records": all students (name/email/batch incl. "No batch"/status filters, 10 per page);
                         [studentId] = hero (Calendar booking Lottie) + semester cards (graded count, total average, % of points)
                         plus a first "All semesters" card, or a no-semesters state; [studentId]/[semesterId] = record
@@ -67,19 +71,36 @@ app/
   users/                 admin view of sign-in accounts (users table): list (username/email/status filters; status = USER_STATUS_SQL, isUserStatus) + [id] details; no register/
                         edit/delete — only Inactivate/Reactivate (ActiveToggle, AlertDialog + toast; not for your own account) and, when the user
                         has passkeys, "Remove biometric devices" (ClearPasskeysButton → clearUserPasskeys; details row "Biometric sign-in")
-  teacher/gradings/     teacher area (menu: Home, Gradings, Assignments, Score records): semester picker (?semester=, same default rule as the dashboard,
-                        over the teacher's own semesters) + subject cards; [semesterId]/[subjectId] binds the semester's
-                        batches (BatchBinder; removing asks for confirmation) and, once a batch is added, shows 5 class averages
+  teacher/gradings/     teacher area (menu: Home, Gradings, Assignments, Score records): page.tsx = chooser with two cards, "Final gradings"
+                        (final/: semester picker (?semester=, same default rule as the dashboard, over the teacher's own semesters) + subject
+                        cards) and "Class work" (class-work/: the teacher's weekly meetings — list with semester picker (same default rule), 10 per
+                        page newest first, View/Edit/Delete; new/ + [meetingId]/edit = MeetingForm (name, date; semester fixed from the
+                        list); [meetingId]?subject= = summary: subject pill (SemesterSelect kind="subject") over the teacher's subjects that
+                        semester, ClassWorkAverages = 3 cards (Attendance % present + counts, links to [meetingId]/attendance?subject=; Assignments and Activities = class average % earned
+                        in the meeting's assignments of the subject, links to /teacher/assignments/<sem>/<subject>?meeting=<id>; Participation
+                        avg / 100, links to [meetingId]/participation?subject=), student list (graded students of the subject) linking to [meetingId]/students/[studentId]?subject=
+                        (read-only: student card with the 3 marks, then "Assignments and Activities" = the meeting's assignments of the subject
+                        with score and comment + link to them, and "Participation" = score + comment + link to edit; empty → "No comment."); [meetingId]/attendance?subject= = AttendanceForm: one row per graded student with 4 native
+                        radios (Present/Late/Absent/Excused, controlled, posted as att-<id>), live counts, "Mark everyone present" (fills the
+                        form only), one "Save attendance" → toast + back to the meeting (saveAttendanceAction: own meeting + teaches);
+                        [meetingId]/participation?subject= = ParticipationForm: per student a 0–100 score (part-<id>) + optional comment ≤ 2000
+                        (note-<id>), live class average, "Save participation" (saveParticipationAction, same checks); the student summary
+                        shows the comment); [semesterId]/[subjectId] shows the batches an admin
+                        assigned (read-only chips; teachers can't bind batches) and, once a batch is assigned, shows 5 class averages
                         (gradeAverages: per type over students who have it, total over students with ≥ 1 grade) above the students; .../[studentId] = student card + GradeForm
                         (4 grades, live total, comment; a save toasts and returns to the subject's students via useSavedRedirect). Every page/action: requireTeacher() + teaches(semester, subject)
   teacher/assignments/  "Assignments": same first screen as Gradings (semester picker + subject cards with assignment counts);
-                        [semesterId]/[subjectId] = list (name + date filters, 10 per page, newest date first; students scored
+                        [semesterId]/[subjectId] = list (weekly meeting (SearchSelect, ?meeting=; from a meeting the back link returns to it
+                        and Register pre-picks it) + name + date (SearchSelect over the dates that have assignments, first option "Any date"; no native date field because Safari pre-fills it; the meeting filter likewise starts with "All weekly meetings") filters, 10 per page, newest date first; Weekly meeting column; students scored
                         "n of N", average "avg / max (pct%)", edit + delete with AlertDialog), then "Assignment ranking" below the pager (every
                         graded student: points earned ÷ points possible over the assignments they were scored in, %, dense places,
                         unscored last unranked, rows link to /teacher/records/<id>; assignmentRanking); new/ = register (no batch bound →
-                        empty state linking to that subject's Gradings page) with AssignmentForm (name, date, maximum points
+                        empty state saying an admin assigns batches, back to the list; no own weekly meeting in the semester → "Register a
+                        weekly meeting first" (Calendar booking Lottie) linking to Class work) with AssignmentForm (weekly meeting = SearchSelect
+                        over the teacher's own meetings when opened from the Assignments menu; shown fixed (fixedMeeting + note) when opened
+                        with ?meeting= (from a weekly meeting) or, on edit, when it is another teacher's meeting; name, date, maximum points
                         1–1000, live class average, one row per graded student: avatar, name, batch, optional whole score
-                        0..max); [assignmentId]/edit reuses it. Actions: requireTeacher() + teaches(semester, subject)
+                        0..max + optional comment ≤ 2000 (comment-<id>)); [assignmentId]/edit reuses it. Actions: requireTeacher() + teaches(semester, subject)
   teacher/records/      "Score records": the teacher's students across all semesters (name/batch/semester filters, 10 per page,
                         inactive included; empty state links to Gradings); [studentId] = record: hero (Data Analysis Lottie),
                         GradeAverages, grades per semester+subject, ScoreBars (avg total per subject, CSS tooltip + sr-only
@@ -106,7 +127,9 @@ components/   records/ (GradeAverages = 5-indicator row, RankingList = ranked ro
 lib/auth/     roles (client-safe), sync, session, login (completeLogin: shared end of password + passkey sign-in), passkey
               (WebAuthn via @simplewebauthn/server), password (Argon2id), password-rules, tokens, rate-limit, email (EmailJS), audit,
               first-sign-in, account (own profile + change password; account-shared = client-safe types)
-lib/          assignment.ts (server: assignmentSubject, assignmentCounts, listAssignments, assignmentStudents, getAssignment,
+lib/          class-work.ts (server: listMeetings, getMeeting, insert/update/deleteMeeting, meetingStudents, meetingAssignmentCount,
+              saveAttendance, saveParticipation), class-work-shared.ts (client-safe: ATTENDANCE, parseMeeting, parseAttendance,
+              parseParticipation, meetingSummary), assignment.ts (server: assignmentSubject, assignmentCounts, listAssignments, assignmentStudents, getAssignment,
               saveAssignment, scoresAbove, deleteAssignment, assignmentRanking), assignment-shared.ts (client-safe: parseAssignment, scoreAverage),
               student-records.ts (listStudentRecords, studentRecordBatches, studentSemesters, studentSemesterRecord,
               studentRecordView = one semester or "all", requireStudent, studentCanSeeTeacher),
@@ -161,6 +184,7 @@ Conventions:
 - **Gradings** (migration 014): `subject_batches` (semester, subject, batch) and `grades` (semester, subject, student:
   `attendance`, `assignments` (assignments and activities), `participation`, `exams` (midterm & final exam) each whole
   0–25 or NULL = not given (migration 016; labels + `short` headers in `GRADE_TYPES`), `comment` ≤ 2000, `updated_by`).
+  Batches are bound to a subject by an **admin** (Semesters → Assign batches); teachers only see them.
   Keyed by semester + subject, so every teacher of that subject in that semester shares batches and grades (last save
   wins, "Last saved by" shown). Only the semester's batches can be bound; a student is graded when their batch is bound
   and still in the semester and they are not inactive. Unbinding keeps grades. Total = sum of given grades / 100.
@@ -169,7 +193,23 @@ Conventions:
   subject like grades (every teacher of the subject shares them). The form lists the students the subject grades
   (`gradedStudents`); saving writes only those (blank removes a score, others' scores are kept; a lower maximum is refused
   while an unlisted student's score is above it). A new assignment needs ≥ 1 bound batch; deleting cascades the scores.
-  Separate from `grades.assignments` (that 0–25 grade is still typed by hand).
+  Separate from `grades.assignments` (that 0–25 grade is still typed by hand). Every assignment belongs to a **weekly
+  meeting** (`meeting_id`, migration 021, ON DELETE CASCADE; nullable in the DB for the pre-deploy code, required by
+  `parseAssignment`): create/move only into the teacher's own meeting of that semester; an edit by another teacher of the
+  subject keeps the meeting (`meetingAllowed`). Assignments stay shared by the subject's teachers and show the meeting
+  (+ its teacher when not yours). The 4 assignments made before 021 were deleted (user's choice). Each student may
+  also have a **comment** (`assignment_scores.comment`, migration 023, ≤ 2000): a row holds a score, a comment or both
+  (score NULL allowed, CHECK one of them); "scored" everywhere means `score IS NOT NULL` (list count, ranking, the
+  meeting's %). Saving: score or comment → upsert both; neither → row removed.
+- **Class work** (migration 020): `class_meetings` (teacher, semester, name ≤ 150, `held_on`) belong to **one teacher**
+  (every query filters `teacher_id`; created only in a semester they teach in). `class_meeting_marks` (meeting, subject,
+  student: `attendance` present|late|absent|excused, `assignments`/`participation` 0–100, NULL = not given). Students of
+  a meeting + subject = the grading rule (`gradedStudents`); their "assignments" value = % of points earned in the
+  meeting's assignments of the subject (`class_meeting_marks.assignments` is unused). Attendance % = (present + late) / (present + late + absent),
+  excused left out (`meetingSummary` in lib/class-work-shared.ts). Deleting a meeting (its marks and
+  assignments) or semester cascades. Attendance is saved per meeting + subject (`saveAttendance`: upsert for the students the subject grades, blank clears,
+  other marks of the row kept); participation score + `participation_comment` (migration 022, ≤ 2000) likewise
+  (`saveParticipation`: the listed students' row values are replaced, attendance kept).
 - **Score records**: a teacher's students = in a batch bound to one of their (semester, subject), or graded in one
   (inactive included; a later unbinding keeps graded students listed). The record's gauge counts 25 possible points per
   grade given, so a half-graded subject isn't shown as half failed; the bar chart averages a subject's totals across semesters.
@@ -183,6 +223,7 @@ Conventions:
   semester has at most one batch, whatever its number. A duplicate is refused with an error toast naming the
   batch that holds the period (`duplicatePeriodMessage`).
 - A student is in **at most one batch**. **Inactive students can be in a batch** (history).
+- Batches list filters: student name (any member's "first middle last", inactive included; `listBatches` `student`), number, year.
 - Batch form offers students with no batch (any status) plus, when editing, the batch's own members.
   Create/update batch is all-or-nothing (division-by-zero guard → code 22012 if a chosen student was taken).
   Deleting a batch keeps its students and frees them.
@@ -259,7 +300,7 @@ Node's `fetch` (used by the Neon driver) needs the proxy flags here; Vercel does
 NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt npx --yes tsx scripts/batches.test.ts
 ```
 
-Same prefix for `passkeys`, `assignments`, `student-records`, `gradings`, `dashboard`, `students`, `teachers`, `subjects`, `batches`, `academic-semesters`, `admins`, `users`, `auth` tests and for `scripts/migrate.ts db/migrations/<file>.sql`.
+Same prefix for `class-work`, `passkeys`, `assignments`, `student-records`, `gradings`, `dashboard`, `students`, `teachers`, `subjects`, `batches`, `academic-semesters`, `admins`, `users`, `auth` tests and for `scripts/migrate.ts db/migrations/<file>.sql`.
 The sign-in browser test starts its own `next start` (run `npm run build` first; emails go to a local outbox file):
 
 ```bash
@@ -298,7 +339,7 @@ semester), 006 admins, 007 auth (users, user_roles, tokens, sessions, rate limit
 `scripts/backfill-users.ts`), 008 token purpose (setup | reset), 009 admin/teacher photos, 010 users.photo (avatar), 011 users.disabled_at (admin block), 012 academic semesters, 013 drop teacher_subjects (applied after
 the deploy that stopped reading it), 014 gradings (subject_batches, grades), 015 delete accounts whose email is in no role table, 016 new grade columns (attendance, assignments, exams), 017 drop the old grade columns (midterm, presence, final_exam;
 it also deleted the 9 old-type grade rows). 016b-clear-old-grades.sql was never run and is obsolete: it reads the dropped
-columns and would fail. 018 assignments (assignments, assignment_scores), 019 passkeys (user_passkeys, webauthn_challenges, sessions.method). A migration that removes something production code still reads must wait
+columns and would fail. 018 assignments (assignments, assignment_scores), 019 passkeys (user_passkeys, webauthn_challenges, sessions.method), 020 class work (class_meetings, class_meeting_marks), 021 assignments.meeting_id (deleted the 4 existing assignments), 022 class_meeting_marks.participation_comment, 023 assignment_scores.comment (score nullable, score-or-comment check). A migration that removes something production code still reads must wait
 for that code's deploy, since the database is shared. Production uses the same database, so a migration is live immediately — note it in the PR.
 
 ## Git, PRs and deployment
