@@ -34,7 +34,7 @@ async function Student({ params }: { params: Promise<Params> }) {
   return (
     <main className="mx-auto max-w-4xl">
       <PageHeader
-        title={`${subject.subject} grades`}
+        title={`${subject.subject} final grades`}
         description={periodLabel(subject.period)}
         action={<BackLink href={`/teacher/gradings/${semesterId}/${subjectId}`} label={`Back to ${subject.subject}`} />}
       />

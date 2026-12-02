@@ -119,7 +119,9 @@ app/
   teacher/students/[id]/photo  student photo for a teacher the student is "assigned" to (same rule as score records)
   teacher/page.tsx      teacher home: welcome + semester (picker over their semesters, always shown, default rule as the dashboard), stat row
                         (subjects, batches added, students, % fully graded), grading progress per subject, pending work
-                        (subjects with no batch, students missing grades by type), class performance (ScoreBars) and up to 4 lowest
+                        (4 per page, ?pending=, Pager: subjects with no batch, then the teacher's own weekly meetings per subject with students
+                        missing attendance, participation or a score in one of that week's assignments — a week without assignments only
+                        counts attendance/participation (meetingPending in lib/class-work.ts) — then students missing final grades by type), class performance (ScoreBars) and up to 4 lowest
                         scores so far at ≤ 90% (ATTENTION_MAX_PCT) of points given (homeSummary) linking to records; no semester → empty state
   student/              student area (menu: Home, My records). Home is a placeholder; records/ = "My records": the signed-in
                         student's own SemesterCards and records/[semesterId|all] SemesterRecord (student id from the session via
@@ -141,7 +143,7 @@ lib/auth/     roles (client-safe), sync, session, login (completeLogin: shared e
 lib/          exam.ts (server: examCounts, listExams, getExam, studentExams, examTaken, saveExam, examScoresAbove, deleteExam; students via
               assignmentStudents), exam-shared.ts (client-safe: EXAM_KINDS, parseExam, examName, examTakenMessage),
               class-work.ts (server: listMeetings, getMeeting, insert/update/deleteMeeting, meetingStudents, meetingAssignmentCount,
-              saveAttendance, saveParticipation), class-work-shared.ts (client-safe: ATTENDANCE, parseMeeting, parseAttendance,
+              saveAttendance, saveParticipation, meetingPending), class-work-shared.ts (client-safe: ATTENDANCE, parseMeeting, parseAttendance,
               parseParticipation, meetingSummary), assignment.ts (server: assignmentSubject, assignmentCounts, listAssignments, assignmentStudents, getAssignment,
               saveAssignment, scoresAbove, deleteAssignment), assignment-shared.ts (client-safe: parseAssignment, scoreAverage),
               student-records.ts (listStudentRecords, studentRecordBatches, studentSemesters, studentSemesterRecord,
