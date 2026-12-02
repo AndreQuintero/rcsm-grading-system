@@ -2,7 +2,7 @@
 // lighter step (below 3:1 on the card, so every bar carries its value label and a table view sits alongside),
 // the hovered or focused bar goes solid with a tooltip. Pure CSS, no client JavaScript.
 const TICKS = [100, 80, 60, 40, 20, 0];
-const one = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
+const one = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
 // `counted` names what `semesters` counts: semesters on a student record, graded students on the teacher home;
 // "none" hides it (a single-semester record).

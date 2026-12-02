@@ -147,7 +147,7 @@ lib/          exam.ts (server: examCounts, listExams, getExam, studentExams, exa
               grading.ts (server: requireTeacher, teacherSemesters, teacherSubjects, subjectGrading, studentGrading,
               bind/unbindBatch, saveGrades, teacherStudents, teacherStudentFilters, studentRecord; ASSIGNED = a teacher's students:
               in a batch bound to one of their subjects, or graded in one), grading-shared.ts (client-safe: GRADE_TYPES, parseGrades,
-              gradeTotal, gradeAverages, subjectAverages, overallScore, homeSummary), dashboard.ts (counts, semesterChoices, pickDefault, semesterDetail, semesterRanking, rankStudents), academic-semester.ts (parse, create/update, get, list, semesterOptions), user.ts (listUsers, getUser, setUserDisabled), db.ts (sql), dates.ts (isRealDate, todayIso), teacher.ts, admin.ts, subject.ts, student.ts (client-safe:
+              gradeTotal, gradeAverages, subjectAverages, overallScore, homeSummary), dashboard.ts (counts, semesterChoices, pickDefault, semesterDetail, semesterRanking, rankStudents), academic-semester.ts (parse, create/update, get, list, semesterOptions), user.ts (listUsers, getUser, setUserDisabled), db.ts (sql; sets the global pg type parser so `numeric` arrives as a number: neon()'s `types` option is ignored by the HTTP driver 1.2.1), dates.ts (isRealDate, todayIso), teacher.ts, admin.ts, subject.ts, student.ts (client-safe:
               STATUSES, parseStudent), student-queries.ts (server: listStudents, getStudent), batch.ts
 db/           schema.sql (fresh-database schema) and migrations/NNN-*.sql (applied with scripts/migrate.ts)
 scripts/      *.test.ts self-checks against the real database; migrate.ts
@@ -193,11 +193,13 @@ Conventions:
   optional (plan first, fill later). All FKs cascade: deleting a batch/teacher/subject removes it from semesters;
   deleting a semester keeps them. Create is one statement, update one transaction (replace the link rows).
 - **Gradings** (migration 014): `subject_batches` (semester, subject, batch) and `grades` (semester, subject, student:
-  `attendance`, `assignments` (assignments and activities), `participation`, `exams` (midterm & final exam) each whole
-  0–25 or NULL = not given (migration 016; labels + `short` headers in `GRADE_TYPES`), `comment` ≤ 2000, `updated_by`).
+  `attendance`, `assignments` (assignments and activities), `participation`, `exams` (midterm & final exam) each
+  `numeric(5,2)` 0–25 or NULL = not given (migration 016, decimals since 025; labels + `short` headers in `GRADE_TYPES`), `comment` ≤ 2000, `updated_by`).
   Batches are bound to a subject by an **admin** (Semesters → Assign batches); teachers only see them.
   **The 4 grades are worked out, not typed** (`lib/final-grades.ts`, `syncGrades(semester, subject?)`, user's request): each =
-  student's % × 25, rounded, NULL when nothing to grade. attendance = (present + late) / (present + late + absent) over all
+  student's % × 25 with **2 decimals cut off, never rounded** (22.6565… → 22.65; `trunc(round(x, 10), 2)`, the inner round
+  drops division noise), NULL when nothing to grade. Totals/averages likewise 2 decimals (`twoDecimals` in grading-shared,
+  dashboard ranking `trunc(…, 2)`). attendance = (present + late) / (present + late + absent) over all
   weekly meetings of the subject (any teacher), excused left out; assignments = mean over weekly meetings of the % of points
   earned in that meeting's scored assignments; participation = mean of the weekly 0–100 scores; exams = mean of the midterm
   and final % (scored ones). Stored in `grades` so every reader is unchanged; recomputed at the end of saveAttendance,
@@ -364,7 +366,7 @@ semester), 006 admins, 007 auth (users, user_roles, tokens, sessions, rate limit
 `scripts/backfill-users.ts`), 008 token purpose (setup | reset), 009 admin/teacher photos, 010 users.photo (avatar), 011 users.disabled_at (admin block), 012 academic semesters, 013 drop teacher_subjects (applied after
 the deploy that stopped reading it), 014 gradings (subject_batches, grades), 015 delete accounts whose email is in no role table, 016 new grade columns (attendance, assignments, exams), 017 drop the old grade columns (midterm, presence, final_exam;
 it also deleted the 9 old-type grade rows). 016b-clear-old-grades.sql was never run and is obsolete: it reads the dropped
-columns and would fail. 018 assignments (assignments, assignment_scores), 019 passkeys (user_passkeys, webauthn_challenges, sessions.method), 020 class work (class_meetings, class_meeting_marks), 021 assignments.meeting_id (deleted the 4 existing assignments), 022 class_meeting_marks.participation_comment, 023 assignment_scores.comment (score nullable, score-or-comment check), 024 exams (exams, exam_scores). A migration that removes something production code still reads must wait
+columns and would fail. 018 assignments (assignments, assignment_scores), 019 passkeys (user_passkeys, webauthn_challenges, sessions.method), 020 class work (class_meetings, class_meeting_marks), 021 assignments.meeting_id (deleted the 4 existing assignments), 022 class_meeting_marks.participation_comment, 023 assignment_scores.comment (score nullable, score-or-comment check), 024 exams (exams, exam_scores), 025 grades columns → numeric(5,2). A migration that removes something production code still reads must wait
 for that code's deploy, since the database is shared. Production uses the same database, so a migration is live immediately — note it in the PR.
 
 ## Git, PRs and deployment

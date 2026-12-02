@@ -15,10 +15,14 @@ export type GradeKey = (typeof GRADE_TYPES)[number]["key"];
 export type Grades = Record<GradeKey, number | null>;
 export type GradeFormState = { errors?: Record<string, string>; message?: string; values?: Record<string, string> };
 
+// 2 decimals cut off, like the grades themselves (18.756 → 18.75); the inner round drops float noise (0.1 + 0.2).
+export const twoDecimals = (x: number) => Math.trunc(Math.round(x * 1e6) / 1e4) / 100;
+
 // The total is the sum of the grades given so far (each out of 25, so out of 100); `given` says how many of the 4.
 export function gradeTotal(g: Partial<Grades>) {
   const given = GRADE_TYPES.map((t) => g[t.key]).filter((v): v is number => v !== null && v !== undefined);
-  return { total: given.reduce((a, b) => a + b, 0), given: given.length };
+  // grades have 2 decimals: keep the sum at 2 too (no 88.30000000000001)
+  return { total: Math.round(given.reduce((a, b) => a + b, 0) * 100) / 100, given: given.length };
 }
 
 // The final grading form only takes the teacher's comment (the grades are worked out). Validates untrusted input.
@@ -31,7 +35,7 @@ export function parseGradeComment(formData: FormData): { comment: string | null;
 // Class averages for a subject. Each type averages only the students who have that grade; the total averages
 // the totals of students with at least one grade. `n` = how many students counted; avg is null when n = 0.
 export function gradeAverages(list: Grades[]) {
-  const avg = (xs: number[]) => ({ avg: xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null, n: xs.length });
+  const avg = (xs: number[]) => ({ avg: xs.length ? twoDecimals(xs.reduce((a, b) => a + b, 0) / xs.length) : null, n: xs.length });
   const byType = Object.fromEntries(
     GRADE_TYPES.map((t) => [t.key, avg(list.map((g) => g[t.key]).filter((v): v is number => v !== null))]),
   ) as Record<GradeKey, { avg: number | null; n: number }>;
@@ -47,7 +51,7 @@ export function subjectAverages(rows: { subject: string; grades: Grades }[]) {
   }
   return [...by].map(([subject, totals]) => ({
     subject,
-    avg: Math.round((totals.reduce((a, b) => a + b, 0) / totals.length) * 10) / 10,
+    avg: twoDecimals(totals.reduce((a, b) => a + b, 0) / totals.length),
     semesters: totals.length,
   }));
 }
@@ -57,6 +61,7 @@ export function subjectAverages(rows: { subject: string; grades: Grades }[]) {
 export function overallScore(rows: { grades: Grades }[]) {
   let earned = 0, given = 0;
   for (const r of rows) { const t = gradeTotal(r.grades); earned += t.total; given += t.given; }
+  earned = Math.round(earned * 100) / 100;
   const possible = given * GRADE_MAX;
   return { earned, possible, pct: possible ? Math.round((earned / possible) * 100) : null };
 }

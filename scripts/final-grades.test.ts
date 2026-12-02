@@ -47,12 +47,12 @@ const none = new Map<number, string | null>();
     await saveAttendance(w2, subj.id, listed, att({ [s1.id]: "late", [s2.id]: "absent" }));
     await saveAttendance(w3, subj.id, listed, att({ [s1.id]: null, [s2.id]: "excused" }));
     assert.equal((await grades(s1.id)).attendance, 25, "present + late every week = 25");
-    assert.equal((await grades(s2.id)).attendance, 13, "1 of 2 (excused left out) = 12.5 → 13");
+    assert.equal((await grades(s2.id)).attendance, 12.5, "1 of 2 (excused left out) = 12.5");
 
     // participation: the mean of the weekly 0–100 scores, out of 25
     await saveParticipation(w1, subj.id, listed, new Map([[s1.id, { score: 80, comment: null }], [s2.id, { score: 100, comment: null }]]));
     await saveParticipation(w2, subj.id, listed, new Map([[s1.id, { score: 100, comment: "Great" }]]));
-    assert.equal((await grades(s1.id)).participation, 23, "(80 + 100) / 2 = 90% → 22.5 → 23");
+    assert.equal((await grades(s1.id)).participation, 22.5, "(80 + 100) / 2 = 90% → 22.5");
     assert.equal((await grades(s2.id)).participation, 25);
     assert.equal((await grades(s1.id)).attendance, 25, "saving participation keeps attendance");
 
@@ -62,31 +62,31 @@ const none = new Map<number, string | null>();
     await saveAssignment(sem.id, subj.id, null, null, input(w1, 10, { [s1.id]: 10 }), listed);
     await saveAssignment(sem.id, subj.id, null, null, input(w1, 20, { [s1.id]: 10 }), listed);
     const a3 = (await saveAssignment(sem.id, subj.id, null, null, input(w2, 10, { [s1.id]: 5, [s2.id]: null }), listed))!;
-    assert.equal((await grades(s1.id)).assignments, 15, "W1 20/30 = 66.7%, W2 50% → 58.3% → 14.6 → 15");
+    assert.equal((await grades(s1.id)).assignments, 14.58, "W1 20/30 = 66.7%, W2 50% → 58.33…% → 14.583… → 14.58");
     assert.equal((await grades(s2.id)).assignments, null, "not scored in any assignment");
     await saveAssignment(sem.id, subj.id, a3, null, input(w2, 10, { [s1.id]: 10, [s2.id]: 10 }), listed);
-    assert.deepEqual([(await grades(s1.id)).assignments, (await grades(s2.id)).assignments], [21, 25], "W1 66.7%, W2 100% → 83.3% → 20.8 → 21");
+    assert.deepEqual([(await grades(s1.id)).assignments, (await grades(s2.id)).assignments], [20.83, 25], "W1 66.7%, W2 100% → 83.33…% → 20.833… → 20.83 (cut, not rounded)");
 
     // exams: the mean of the % of the midterm and the final
     const exam = (kind: "midterm" | "final", maxScore: number, sc: Record<number, number | null>) =>
       ({ kind, heldOn: "2090-09-10", maxScore, scores: scores(sc), comments: none });
     await saveExam(sem.id, subj.id, null, null, exam("midterm", 50, { [s1.id]: 40, [s2.id]: 25 }), listed);
     const fin = (await saveExam(sem.id, subj.id, null, null, exam("final", 100, { [s1.id]: 90 }), listed))!;
-    assert.equal((await grades(s1.id)).exams, 21, "(80% + 90%) / 2 = 85% → 21.25 → 21");
-    assert.equal((await grades(s2.id)).exams, 13, "only the midterm: 50% → 12.5 → 13");
+    assert.equal((await grades(s1.id)).exams, 21.25, "(80% + 90%) / 2 = 85% → 21.25");
+    assert.equal((await grades(s2.id)).exams, 12.5, "only the midterm: 50% → 12.5");
 
     // the teacher's comment is kept by the sync, and a comment save keeps the grades
     await saveGrades(sem.id, subj.id, s1.id, null, "Keeps going");
     await syncGrades(sem.id, subj.id);
     const g1 = (await studentGrading(sem.id, subj.id, s1.id))!;
-    assert.deepEqual([g1.comment, g1.grades], ["Keeps going", { attendance: 25, assignments: 21, participation: 23, exams: 21 }]);
+    assert.deepEqual([g1.comment, g1.grades], ["Keeps going", { attendance: 25, assignments: 20.83, participation: 22.5, exams: 21.25 }]);
 
     // deleting sources recomputes: the final, then Bob's weekly meeting (its marks and assignments go with it)
     await deleteExam(sem.id, subj.id, fin);
     assert.equal((await grades(s1.id)).exams, 20, "midterm only: 80%");
     assert.equal(await deleteMeeting(bob.id, w2), true);
-    assert.deepEqual(await grades(s1.id), { attendance: 25, assignments: 17, participation: 20, exams: 20 }, "W1 only: 66.7% → 16.7 → 17; 80 → 20");
-    assert.deepEqual(await grades(s2.id), { attendance: 25, assignments: null, participation: 25, exams: 13 });
+    assert.deepEqual(await grades(s1.id), { attendance: 25, assignments: 16.66, participation: 20, exams: 20 }, "W1 only: 66.66…% → 16.666… → 16.66; 80 → 20");
+    assert.deepEqual(await grades(s2.id), { attendance: 25, assignments: null, participation: 25, exams: 12.5 });
 
     // everything gone → the grades are cleared, the row (and its comment) stays
     for (const r of await sql`SELECT id FROM assignments WHERE academic_semester_id = ${sem.id}`) await deleteAssignment(sem.id, subj.id, r.id as number);
@@ -96,6 +96,11 @@ const none = new Map<number, string | null>();
     const empty = (await studentGrading(sem.id, subj.id, s1.id))!;
     assert.deepEqual([empty.grades, empty.comment], [{ attendance: null, assignments: null, participation: null, exams: null }, "Keeps going"]);
 
+    // division noise: three weekly %s of 1/3 average to exactly 1/3 → 8.33, and 3 × 1/3 attendance-style sums give 25
+    const [{ v }] = await sql`SELECT trunc(round(25 * avg(x), 10), 2)::float AS v FROM unnest(ARRAY[1::numeric / 3, 2::numeric / 3, 1::numeric]) x`;
+    assert.equal(v, 16.66);
+    const [{ w }] = await sql`SELECT trunc(round(25 * (1::numeric / 3 + 1::numeric / 3 + 1::numeric / 3), 10), 2)::float AS w`;
+    assert.equal(w, 25, "0.999… isn't cut to 24.99");
     // another subject is untouched throughout
     const [{ n }] = await sql`SELECT count(*)::int AS n FROM grades WHERE academic_semester_id = ${sem.id} AND subject_id = ${other.id}`;
     assert.equal(n, 0);

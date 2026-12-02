@@ -2,12 +2,13 @@ import { sql } from "@/lib/db";
 
 // The final grades (0–25 each) are no longer typed: they are worked out from the class work, assignments and exams of
 // the semester + subject and stored in `grades`, so every page that reads grades (records, dashboard, home) keeps
-// working. Each value is the student's % × 25, rounded to a whole number; NULL when there is nothing to grade yet:
+// working. Each value is the student's % × 25 with 2 decimals, cut off (22.6565… → 22.65, never rounded up); NULL when there is nothing to grade yet:
 //   attendance    = (present + late) / (present + late + absent) over every weekly meeting (any teacher's), excused left out
 //   assignments   = mean over the weekly meetings of the % of points earned in that meeting's assignments (scored ones only)
 //   participation = mean of the weekly participation scores (0–100)
 //   exams         = mean of the % earned in the midterm and the final (scored ones only)
 // The teacher's comment on the row is kept. Called after every write that changes one of those sources.
+// trunc(round(x, 10), 2) = 2 decimals cut off; rounding to 10 places first drops division noise (3 × 0.333… must give 1).
 export const FINAL_GRADES_SQL = `
   WITH marks AS (
     SELECT mk.subject_id, mk.student_id, mk.attendance, mk.participation
@@ -15,20 +16,20 @@ export const FINAL_GRADES_SQL = `
     WHERE m.academic_semester_id = $1 AND ($2::int IS NULL OR mk.subject_id = $2)
   ), att AS (
     SELECT subject_id, student_id,
-      round(25.0 * count(*) FILTER (WHERE attendance IN ('present', 'late'))
-        / nullif(count(*) FILTER (WHERE attendance IN ('present', 'late', 'absent')), 0)) AS v
+      trunc(round(25.0 * count(*) FILTER (WHERE attendance IN ('present', 'late'))
+        / nullif(count(*) FILTER (WHERE attendance IN ('present', 'late', 'absent')), 0), 10), 2) AS v
     FROM marks GROUP BY 1, 2
   ), par AS (
-    SELECT subject_id, student_id, round(avg(participation) / 4) AS v FROM marks GROUP BY 1, 2
+    SELECT subject_id, student_id, trunc(round(avg(participation) / 4, 10), 2) AS v FROM marks GROUP BY 1, 2
   ), week AS (
     SELECT a.subject_id, sc.student_id, a.meeting_id, sum(sc.score)::numeric / sum(a.max_score) AS pct
     FROM assignments a JOIN assignment_scores sc ON sc.assignment_id = a.id AND sc.score IS NOT NULL
     WHERE a.academic_semester_id = $1 AND ($2::int IS NULL OR a.subject_id = $2)
     GROUP BY 1, 2, 3
   ), asg AS (
-    SELECT subject_id, student_id, round(25 * avg(pct)) AS v FROM week GROUP BY 1, 2
+    SELECT subject_id, student_id, trunc(round(25 * avg(pct), 10), 2) AS v FROM week GROUP BY 1, 2
   ), ex AS (
-    SELECT e.subject_id, sc.student_id, round(25 * avg(sc.score::numeric / e.max_score)) AS v
+    SELECT e.subject_id, sc.student_id, trunc(round(25 * avg(sc.score::numeric / e.max_score), 10), 2) AS v
     FROM exams e JOIN exam_scores sc ON sc.exam_id = e.id AND sc.score IS NOT NULL
     WHERE e.academic_semester_id = $1 AND ($2::int IS NULL OR e.subject_id = $2)
     GROUP BY 1, 2
