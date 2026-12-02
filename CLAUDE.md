@@ -102,9 +102,8 @@ app/
   teacher/assignments/  "Assignments": same first screen as Gradings (semester picker + subject cards with assignment counts);
                         [semesterId]/[subjectId] = list (weekly meeting (SearchSelect, ?meeting=; from a meeting the back link returns to it
                         and Register pre-picks it) + name + date (SearchSelect over the dates that have assignments, first option "Any date"; no native date field because Safari pre-fills it; the meeting filter likewise starts with "All weekly meetings") filters, 10 per page, newest date first; Weekly meeting column; students scored
-                        "n of N", average "avg / max (pct%)", edit + delete with AlertDialog), then "Assignment ranking" below the pager (every
-                        graded student: points earned ÷ points possible over the assignments they were scored in, %, dense places,
-                        unscored last unranked, rows link to /teacher/records/<id>; assignmentRanking); new/ = register (no batch bound →
+                        "n of N", average "avg / max (pct%)", edit + delete with AlertDialog; no ranking: the
+                        "Assignment ranking" was removed on request); new/ = register (no batch bound →
                         empty state saying an admin assigns batches, back to the list; no own weekly meeting in the semester → "Register a
                         weekly meeting first" (Calendar booking Lottie) linking to Class work) with AssignmentForm (weekly meeting = SearchSelect
                         over the teacher's own meetings when opened from the Assignments menu; shown fixed (fixedMeeting + note) when opened
@@ -127,7 +126,7 @@ app/
                         (client, menu per role) = sidebar
 proxy.ts                deny-by-default gate: valid DB session + role of the area on every request (Next 16 "middleware")
 components/   records/ (GradeAverages = 5-indicator row, RankingList = ranked rows (pill, avatar, name, detail, value; dashboard
-              Top students + assignment ranking), ScoreBars, ScoreGauge, StudentHero, SemesterCards, SemesterRecord,
+              Top students), ScoreBars, ScoreGauge, StudentHero, SemesterCards, SemesterRecord,
               ExportPdfButton = "Export PDF": window.print() of the record with the file name as document.title;
               shared by the teacher, admin and student record pages; SemesterRecord/SemesterCards take a base path,
               photo routes and `self` wording), lottie-player (LottiePlayer by name; lottie-web light player, no eval for the CSP; each JSON in components/lottie/ is
@@ -142,7 +141,7 @@ lib/          exam.ts (server: examCounts, listExams, getExam, studentExams, exa
               class-work.ts (server: listMeetings, getMeeting, insert/update/deleteMeeting, meetingStudents, meetingAssignmentCount,
               saveAttendance, saveParticipation), class-work-shared.ts (client-safe: ATTENDANCE, parseMeeting, parseAttendance,
               parseParticipation, meetingSummary), assignment.ts (server: assignmentSubject, assignmentCounts, listAssignments, assignmentStudents, getAssignment,
-              saveAssignment, scoresAbove, deleteAssignment, assignmentRanking), assignment-shared.ts (client-safe: parseAssignment, scoreAverage),
+              saveAssignment, scoresAbove, deleteAssignment), assignment-shared.ts (client-safe: parseAssignment, scoreAverage),
               student-records.ts (listStudentRecords, studentRecordBatches, studentSemesters, studentSemesterRecord,
               studentRecordView = one semester or "all", requireStudent, studentCanSeeTeacher),
               grading.ts (server: requireTeacher, teacherSemesters, teacherSubjects, subjectGrading, studentGrading,
@@ -211,7 +210,7 @@ Conventions:
   subject keeps the meeting (`meetingAllowed`). Assignments stay shared by the subject's teachers and show the meeting
   (+ its teacher when not yours). The 4 assignments made before 021 were deleted (user's choice). Each student may
   also have a **comment** (`assignment_scores.comment`, migration 023, ≤ 2000): a row holds a score, a comment or both
-  (score NULL allowed, CHECK one of them); "scored" everywhere means `score IS NOT NULL` (list count, ranking, the
+  (score NULL allowed, CHECK one of them); "scored" everywhere means `score IS NOT NULL` (list count, the
   meeting's %). Saving: score or comment → upsert both; neither → row removed.
 - **Exams** (migration 024): `exams` (semester, subject, `kind` midterm|final, `held_on`, `max_score` 1–1000, `updated_by`;
   **`UNIQUE (academic_semester_id, subject_id, kind)`** = one midterm + one final per semester and subject) and `exam_scores`
