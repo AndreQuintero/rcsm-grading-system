@@ -82,7 +82,8 @@ app/
                         mean of each exam's class average % (examSummary; exams can have different maximums), "Midterm 70% · Final 90%",
                         links to exams/<sem>/<subject>), student list (graded students of the subject) linking to [meetingId]/students/[studentId]?subject=
                         (read-only: student card with the 3 marks, then "Assignments and Activities" = the meeting's assignments of the subject
-                        with score and comment + link to them, and "Participation" = score + comment + link to edit; empty → "No comment."); [meetingId]/attendance?subject= = AttendanceForm: one row per graded student with 4 native
+                        with score and comment + link to them, "Participation" = score + comment + link to edit, and "Midterm & final exam" = the semester's
+                        exams with the student's score (% of max), comment and their mean % (studentExams), link to the exam table; empty → "No comment."); [meetingId]/attendance?subject= = AttendanceForm: one row per graded student with 4 native
                         radios (Present/Late/Absent/Excused, controlled, posted as att-<id>), live counts, "Mark everyone present" (fills the
                         form only), one "Save attendance" → toast + back to the meeting (saveAttendanceAction: own meeting + teaches);
                         [meetingId]/participation?subject= = ParticipationForm: per student a 0–100 score (part-<id>) + optional comment ≤ 2000
@@ -136,7 +137,7 @@ components/   records/ (GradeAverages = 5-indicator row, RankingList = ranked ro
 lib/auth/     roles (client-safe), sync, session, login (completeLogin: shared end of password + passkey sign-in), passkey
               (WebAuthn via @simplewebauthn/server), password (Argon2id), password-rules, tokens, rate-limit, email (EmailJS), audit,
               first-sign-in, account (own profile + change password; account-shared = client-safe types)
-lib/          exam.ts (server: examCounts, listExams, getExam, examTaken, saveExam, examScoresAbove, deleteExam; students via
+lib/          exam.ts (server: examCounts, listExams, getExam, studentExams, examTaken, saveExam, examScoresAbove, deleteExam; students via
               assignmentStudents), exam-shared.ts (client-safe: EXAM_KINDS, parseExam, examName, examTakenMessage),
               class-work.ts (server: listMeetings, getMeeting, insert/update/deleteMeeting, meetingStudents, meetingAssignmentCount,
               saveAttendance, saveParticipation), class-work-shared.ts (client-safe: ATTENDANCE, parseMeeting, parseAttendance,
