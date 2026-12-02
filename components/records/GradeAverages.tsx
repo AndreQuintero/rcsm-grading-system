@@ -8,7 +8,7 @@ const TYPE_LOOK = {
   participation: { icon: MessagesSquare, tint: "bg-amber-500/12 text-amber-700" },
   exams: { icon: GraduationCap, tint: "bg-sidebar/8 text-sidebar" },
 };
-const one = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
+const one = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
 // Averages of each grade type and of the total, laid out like the dashboard's stat row; the total stands out in
 // charcoal. `unit` names what was counted ("student" on a subject page, "subject" on a student's record).

@@ -22,9 +22,9 @@ const NONE = { attendance: null, participation: null, assignments: null, exams: 
   await cleanup();
   try {
     // parsing and the total
-    assert.deepEqual(parseGrades(fd({ attendance: "20", participation: " ", assignments: "25", exams: "0", comment: " Good " })).data,
-      { attendance: 20, participation: null, assignments: 25, exams: 0, comment: "Good" });
-    for (const bad of ["26", "-1", "12.5", "abc"]) assert.ok(parseGrades(fd({ attendance: bad })).errors?.attendance, bad);
+    assert.deepEqual(parseGrades(fd({ attendance: "20", participation: " ", assignments: "22.65", exams: "0", comment: " Good " })).data,
+      { attendance: 20, participation: null, assignments: 22.65, exams: 0, comment: "Good" });
+    for (const bad of ["26", "-1", "12.555", "25.01", "abc"]) assert.ok(parseGrades(fd({ attendance: bad })).errors?.attendance, bad);
     assert.ok(parseGrades(fd({ comment: "x".repeat(2001) })).errors?.comment);
     assert.deepEqual(gradeTotal({ attendance: 20, participation: null, assignments: 25, exams: 0 }), { total: 45, given: 3 });
     const av = gradeAverages([

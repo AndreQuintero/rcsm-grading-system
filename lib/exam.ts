@@ -1,4 +1,5 @@
 import { sql } from "@/lib/db";
+import { syncGrades } from "@/lib/final-grades";
 import type { ExamInput, ExamKind } from "@/lib/exam-shared";
 
 // Exams are keyed by semester + subject like assignments (every teacher of the subject shares them), with at most one
@@ -71,6 +72,7 @@ export async function saveExam(
        SELECT id FROM e`,
       [semesterId, subjectId, input.kind, input.heldOn, input.maxScore, userId, ids, scores, comments],
     );
+    await syncGrades(semesterId, subjectId);
     return r.id as number;
   }
   const [updated] = await sql.transaction([
@@ -84,6 +86,7 @@ export async function saveExam(
         WHERE e.id = ${id} AND e.academic_semester_id = ${semesterId} AND e.subject_id = ${subjectId}
         ON CONFLICT (exam_id, student_id) DO UPDATE SET score = EXCLUDED.score, comment = EXCLUDED.comment`,
   ]);
+  await syncGrades(semesterId, subjectId);
   return updated.length ? id : null;
 }
 
@@ -96,6 +99,7 @@ export async function examScoresAbove(id: number, maxScore: number, keep: number
 
 export async function deleteExam(semesterId: number, subjectId: number, id: number): Promise<void> {
   await sql`DELETE FROM exams WHERE id = ${id} AND academic_semester_id = ${semesterId} AND subject_id = ${subjectId}`;
+  await syncGrades(semesterId, subjectId);
 }
 
 export type StudentExam = { id: number; kind: ExamKind; heldOn: string; maxScore: number; score: number | null; comment: string | null };
