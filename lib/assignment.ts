@@ -1,4 +1,5 @@
 import { sql } from "@/lib/db";
+import { syncGrades } from "@/lib/final-grades";
 import { formatDate } from "@/lib/dates";
 import { batchLabel } from "@/lib/batch";
 import { gradedStudents } from "@/lib/grading";
@@ -120,6 +121,7 @@ export async function saveAssignment(
        SELECT id FROM a`,
       [semesterId, subjectId, input.name, input.dueOn, input.maxScore, userId, ids, scores, comments, input.meetingId],
     );
+    await syncGrades(semesterId, subjectId);
     return r.id as number;
   }
   const [updated] = await sql.transaction([
@@ -134,6 +136,7 @@ export async function saveAssignment(
         WHERE a.id = ${id} AND a.academic_semester_id = ${semesterId} AND a.subject_id = ${subjectId}
         ON CONFLICT (assignment_id, student_id) DO UPDATE SET score = EXCLUDED.score, comment = EXCLUDED.comment`,
   ]);
+  await syncGrades(semesterId, subjectId);
   return updated.length ? id : null;
 }
 
@@ -178,4 +181,5 @@ export async function meetingAllowed(teacherId: number, semesterId: number, meet
 
 export async function deleteAssignment(semesterId: number, subjectId: number, id: number): Promise<void> {
   await sql`DELETE FROM assignments WHERE id = ${id} AND academic_semester_id = ${semesterId} AND subject_id = ${subjectId}`;
+  await syncGrades(semesterId, subjectId);
 }

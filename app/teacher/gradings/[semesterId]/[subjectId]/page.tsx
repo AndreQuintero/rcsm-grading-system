@@ -63,7 +63,7 @@ async function Subject({ params }: { params: Promise<Params> }) {
       <section aria-labelledby="students" className={panel}>
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="students" className="font-heading text-xl font-bold">Students</h2>
-          <p className="text-sm text-muted-foreground">{g.students.length} student{g.students.length === 1 ? "" : "s"}. Select one to grade them.</p>
+          <p className="text-sm text-muted-foreground">{g.students.length} student{g.students.length === 1 ? "" : "s"}. Select one to see their grades and add a comment.</p>
         </div>
         {g.students.length === 0 ? (
           <div className="py-6 text-center text-muted-foreground">

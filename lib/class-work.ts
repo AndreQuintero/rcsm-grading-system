@@ -1,4 +1,5 @@
 import { sql } from "@/lib/db";
+import { syncGrades, syncMeetingGrades } from "@/lib/final-grades";
 import { batchLabel } from "@/lib/batch";
 import { gradedStudents } from "@/lib/grading";
 import { CLASS_WORK_PAGE_SIZE, type Attendance, type Marks, type MeetingInput, type Participation } from "@/lib/class-work-shared";
@@ -50,7 +51,9 @@ export async function updateMeeting(teacherId: number, id: number, m: MeetingInp
 
 // Its marks are removed too (cascade).
 export async function deleteMeeting(teacherId: number, id: number): Promise<boolean> {
-  return (await sql`DELETE FROM class_meetings WHERE id = ${id} AND teacher_id = ${teacherId} RETURNING id`).length > 0;
+  const [m] = await sql`DELETE FROM class_meetings WHERE id = ${id} AND teacher_id = ${teacherId} RETURNING academic_semester_id`;
+  if (m) await syncGrades(m.academic_semester_id as number);
+  return Boolean(m);
 }
 
 export type MeetingStudent = { id: number; name: string; status: string; hasPhoto: boolean; batch: string; marks: Marks };
@@ -105,6 +108,7 @@ export async function saveAttendance(meetingId: number, subjectId: number, allow
     sql`UPDATE class_meeting_marks SET attendance = NULL, updated_at = now()
         WHERE meeting_id = ${meetingId} AND subject_id = ${subjectId} AND student_id = ANY(${blanks}::int[]) AND attendance IS NOT NULL`,
   ]);
+  await syncMeetingGrades(meetingId, subjectId);
 }
 
 // Saves participation scores and comments of one meeting + subject for the students in `allowed`; a student sent
@@ -118,6 +122,7 @@ export async function saveParticipation(meetingId: number, subjectId: number, al
     SELECT ${meetingId}, ${subjectId}, x.id, x.score, x.note FROM unnest(${ids}::int[], ${scores}::int[], ${comments}::text[]) AS x(id, score, note)
     ON CONFLICT (meeting_id, subject_id, student_id)
     DO UPDATE SET participation = EXCLUDED.participation, participation_comment = EXCLUDED.participation_comment, updated_at = now()`;
+  await syncMeetingGrades(meetingId, subjectId);
 }
 
 // One student's assignments of this meeting + subject with their score (null = not scored) and comment.

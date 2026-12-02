@@ -98,7 +98,7 @@ app/
                         [semesterId]/[subjectId] shows the batches an admin
                         assigned (read-only chips; teachers can't bind batches) and, once a batch is assigned, shows 5 class averages
                         (gradeAverages: per type over students who have it, total over students with ≥ 1 grade) above the students; .../[studentId] = student card + GradeForm
-                        (4 grades, live total, comment; a save toasts and returns to the subject's students via useSavedRedirect). Every page/action: requireTeacher() + teaches(semester, subject)
+                        (the 4 grades read-only with where each comes from, total, comment = the only input, "Save comment"; a save toasts and returns to the subject's students via useSavedRedirect). Every page/action: requireTeacher() + teaches(semester, subject)
   teacher/assignments/  "Assignments": same first screen as Gradings (semester picker + subject cards with assignment counts);
                         [semesterId]/[subjectId] = list (weekly meeting (SearchSelect, ?meeting=; from a meeting the back link returns to it
                         and Register pre-picks it) + name + date (SearchSelect over the dates that have assignments, first option "Any date"; no native date field because Safari pre-fills it; the meeting filter likewise starts with "All weekly meetings") filters, 10 per page, newest date first; Weekly meeting column; students scored
@@ -196,6 +196,15 @@ Conventions:
   `attendance`, `assignments` (assignments and activities), `participation`, `exams` (midterm & final exam) each whole
   0–25 or NULL = not given (migration 016; labels + `short` headers in `GRADE_TYPES`), `comment` ≤ 2000, `updated_by`).
   Batches are bound to a subject by an **admin** (Semesters → Assign batches); teachers only see them.
+  **The 4 grades are worked out, not typed** (`lib/final-grades.ts`, `syncGrades(semester, subject?)`, user's request): each =
+  student's % × 25, rounded, NULL when nothing to grade. attendance = (present + late) / (present + late + absent) over all
+  weekly meetings of the subject (any teacher), excused left out; assignments = mean over weekly meetings of the % of points
+  earned in that meeting's scored assignments; participation = mean of the weekly 0–100 scores; exams = mean of the midterm
+  and final % (scored ones). Stored in `grades` so every reader is unchanged; recomputed at the end of saveAttendance,
+  saveParticipation, deleteMeeting, saveAssignment, deleteAssignment, saveExam, deleteExam (any new write to those
+  sources must call it too). The teacher only saves the comment (`saveGrades(…, comment)`, `parseGradeComment`); sync-made
+  rows have `updated_by` NULL ("Comment last saved by" shows only when set). `scripts/sync-grades.ts` recomputes every
+  semester (run once after the deploy that introduced it).
   Keyed by semester + subject, so every teacher of that subject in that semester shares batches and grades (last save
   wins, "Last saved by" shown). Only the semester's batches can be bound; a student is graded when their batch is bound
   and still in the semester and they are not inactive. Unbinding keeps grades. Total = sum of given grades / 100.
@@ -204,7 +213,7 @@ Conventions:
   subject like grades (every teacher of the subject shares them). The form lists the students the subject grades
   (`gradedStudents`); saving writes only those (blank removes a score, others' scores are kept; a lower maximum is refused
   while an unlisted student's score is above it). A new assignment needs ≥ 1 bound batch; deleting cascades the scores.
-  Separate from `grades.assignments` (that 0–25 grade is still typed by hand). Every assignment belongs to a **weekly
+  Feeds the 0–25 `grades.assignments` (see Gradings). Every assignment belongs to a **weekly
   meeting** (`meeting_id`, migration 021, ON DELETE CASCADE; nullable in the DB for the pre-deploy code, required by
   `parseAssignment`): create/move only into the teacher's own meeting of that semester; an edit by another teacher of the
   subject keeps the meeting (`meetingAllowed`). Assignments stay shared by the subject's teachers and show the meeting
@@ -216,7 +225,7 @@ Conventions:
   **`UNIQUE (academic_semester_id, subject_id, kind)`** = one midterm + one final per semester and subject) and `exam_scores`
   (exam, student, `score` 0..max or NULL, `comment` ≤ 2000, CHECK one of them). Keyed by semester + subject like assignments
   (shared by the subject's teachers); students = `assignmentStudents`; saving as `saveAssignment` (blank score + comment →
-  row removed). The name is built, not stored. Separate from the 0–25 `grades.exams` grade (user's choice: keep separate).
+  row removed). The name is built, not stored. Feeds the 0–25 `grades.exams` (see Gradings).
 - **Class work** (migration 020): `class_meetings` (teacher, semester, name ≤ 150, `held_on`) belong to **one teacher**
   (every query filters `teacher_id`; created only in a semester they teach in). `class_meeting_marks` (meeting, subject,
   student: `attendance` present|late|absent|excused, `assignments`/`participation` 0–100, NULL = not given). Students of
@@ -316,7 +325,7 @@ Node's `fetch` (used by the Neon driver) needs the proxy flags here; Vercel does
 NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt npx --yes tsx scripts/batches.test.ts
 ```
 
-Same prefix for `exams`, `class-work`, `passkeys`, `assignments`, `student-records`, `gradings`, `dashboard`, `students`, `teachers`, `subjects`, `batches`, `academic-semesters`, `admins`, `users`, `auth` tests and for `scripts/migrate.ts db/migrations/<file>.sql`.
+Same prefix for `final-grades`, `exams`, `class-work`, `passkeys`, `assignments`, `student-records`, `gradings`, `dashboard`, `students`, `teachers`, `subjects`, `batches`, `academic-semesters`, `admins`, `users`, `auth` tests and for `scripts/migrate.ts db/migrations/<file>.sql`.
 The sign-in browser test starts its own `next start` (run `npm run build` first; emails go to a local outbox file):
 
 ```bash

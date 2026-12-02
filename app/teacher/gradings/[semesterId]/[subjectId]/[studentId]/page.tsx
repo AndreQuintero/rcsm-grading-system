@@ -15,7 +15,7 @@ type Params = { semesterId: string; subjectId: string; studentId: string };
 
 export default function Page({ params }: { params: Promise<Params> }) {
   return (
-    <Suspense fallback={<main className="mx-auto max-w-4xl"><HeaderSkeleton /><FormSkeleton fields={["Midterm exam", "Participation", "Presence", "Final exam"]} /></main>}>
+    <Suspense fallback={<main className="mx-auto max-w-4xl"><HeaderSkeleton /><FormSkeleton fields={["Attendance", "Assignments and Activities", "Participation", "Midterm & Final Exam"]} /></main>}>
       <Student params={params} />
     </Suspense>
   );
@@ -28,7 +28,8 @@ async function Student({ params }: { params: Promise<Params> }) {
   if (![semesterId, subjectId, studentId].every(Number.isInteger) || !(await teaches(semesterId, subjectId, teacherId))) notFound();
   const [s, subject] = await Promise.all([studentGrading(semesterId, subjectId, studentId), subjectGrading(semesterId, subjectId)]);
   if (!s || !subject) notFound();
-  const saved = s.updated ? `Last saved by ${s.updatedBy ?? "a former user"} on ${formatDate(s.updated)} UTC` : null;
+  // rows the grade sync creates have no author: only a teacher's comment save sets one
+  const saved = s.updated && s.updatedBy ? `Comment last saved by ${s.updatedBy} on ${formatDate(s.updated)} UTC` : null;
 
   return (
     <main className="mx-auto max-w-4xl">

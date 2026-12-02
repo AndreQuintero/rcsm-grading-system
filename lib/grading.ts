@@ -245,19 +245,17 @@ export async function unbindBatch(semesterId: number, subjectId: number, batchId
   await sql`DELETE FROM subject_batches WHERE academic_semester_id = ${semesterId} AND subject_id = ${subjectId} AND batch_id = ${batchId}`;
 }
 
-// Saves the grades only for a student the subject grades (same rule as studentGrading). Returns false otherwise.
-export async function saveGrades(
-  semesterId: number, subjectId: number, studentId: number, userId: number, g: Grades & { comment: string | null },
-): Promise<boolean> {
+// Saves the teacher's comment only for a student the subject grades (same rule as studentGrading); false otherwise.
+// The 4 grades themselves are worked out from class work, assignments and exams (lib/final-grades.ts).
+export async function saveGrades(semesterId: number, subjectId: number, studentId: number, userId: number | null, comment: string | null): Promise<boolean> {
   const rows = await sql.query(
-    `INSERT INTO grades (academic_semester_id, subject_id, student_id, attendance, assignments, participation, exams, comment, updated_by)
-     SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9
+    `INSERT INTO grades (academic_semester_id, subject_id, student_id, comment, updated_by)
+     SELECT $1, $2, $3, $4, $5
      WHERE EXISTS (SELECT 1 FROM (${gradedStudents()}) g WHERE g.id = $3)
      ON CONFLICT (academic_semester_id, subject_id, student_id) DO UPDATE SET
-       attendance = EXCLUDED.attendance, assignments = EXCLUDED.assignments, participation = EXCLUDED.participation,
-       exams = EXCLUDED.exams, comment = EXCLUDED.comment, updated_by = EXCLUDED.updated_by, updated_at = now()
+       comment = EXCLUDED.comment, updated_by = EXCLUDED.updated_by, updated_at = now()
      RETURNING student_id`,
-    [semesterId, subjectId, studentId, g.attendance, g.assignments, g.participation, g.exams, g.comment, userId],
+    [semesterId, subjectId, studentId, comment, userId],
   );
   return rows.length > 0;
 }
