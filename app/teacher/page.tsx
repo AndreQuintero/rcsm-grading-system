@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { ScoreBars } from "@/components/records/ScoreBars";
 
 type SearchParams = { semester?: string; pending?: string };
-const PENDING_PAGE_SIZE = 5;
+const PENDING_PAGE_SIZE = 4;
 const panel = "rounded-[1.75rem] border border-border/70 bg-card";
 const link = "font-medium text-primary underline-offset-4 hover:underline";
 
@@ -67,7 +67,7 @@ async function Home({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const unbound = subjects.filter((s) => s.batches === 0);
   const base = `/teacher/gradings/${selected.id}`;
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
-  // pending work, 5 per page (?pending=): subjects without a batch, then weekly meetings (newest first), then final grades
+  // pending work, 4 per page (?pending=): subjects without a batch, then weekly meetings (newest first), then final grades
   const pending: { key: string; icon: LucideIcon; tint: string; href: string; title: string; detail: string }[] = [
     ...unbound.map((s) => ({
       key: `b-${s.id}`, icon: Layers, tint: "text-primary", href: `${base}/${s.id}`,

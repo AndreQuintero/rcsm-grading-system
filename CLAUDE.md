@@ -119,7 +119,7 @@ app/
   teacher/students/[id]/photo  student photo for a teacher the student is "assigned" to (same rule as score records)
   teacher/page.tsx      teacher home: welcome + semester (picker over their semesters, always shown, default rule as the dashboard), stat row
                         (subjects, batches added, students, % fully graded), grading progress per subject, pending work
-                        (5 per page, ?pending=, Pager: subjects with no batch, then the teacher's own weekly meetings per subject with students
+                        (4 per page, ?pending=, Pager: subjects with no batch, then the teacher's own weekly meetings per subject with students
                         missing attendance, participation or a score in one of that week's assignments — a week without assignments only
                         counts attendance/participation (meetingPending in lib/class-work.ts) — then students missing final grades by type), class performance (ScoreBars) and up to 4 lowest
                         scores so far at ≤ 90% (ATTENTION_MAX_PCT) of points given (homeSummary) linking to records; no semester → empty state
