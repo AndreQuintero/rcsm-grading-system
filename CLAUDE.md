@@ -71,21 +71,30 @@ app/
   users/                 admin view of sign-in accounts (users table): list (username/email/status filters; status = USER_STATUS_SQL, isUserStatus) + [id] details; no register/
                         edit/delete — only Inactivate/Reactivate (ActiveToggle, AlertDialog + toast; not for your own account) and, when the user
                         has passkeys, "Remove biometric devices" (ClearPasskeysButton → clearUserPasskeys; details row "Biometric sign-in")
-  teacher/gradings/     teacher area (menu: Home, Gradings, Assignments, Score records): page.tsx = chooser with two cards, "Final gradings"
+  teacher/gradings/     teacher area (menu: Home, Gradings, Assignments, Score records): page.tsx = chooser with three cards, "Final gradings"
                         (final/: semester picker (?semester=, same default rule as the dashboard, over the teacher's own semesters) + subject
                         cards) and "Class work" (class-work/: the teacher's weekly meetings — list with semester picker (same default rule), 10 per
                         page newest first, View/Edit/Delete; new/ + [meetingId]/edit = MeetingForm (name, date; semester fixed from the
                         list); [meetingId]?subject= = summary: subject pill (SemesterSelect kind="subject") over the teacher's subjects that
-                        semester, ClassWorkAverages = 3 cards (Attendance % present + counts, links to [meetingId]/attendance?subject=; Assignments and Activities = class average % earned
+                        semester, ClassWorkAverages = 4 cards (Attendance % present + counts, links to [meetingId]/attendance?subject=; Assignments and Activities = class average % earned
                         in the meeting's assignments of the subject, links to /teacher/assignments/<sem>/<subject>?meeting=<id>; Participation
-                        avg / 100, links to [meetingId]/participation?subject=), student list (graded students of the subject) linking to [meetingId]/students/[studentId]?subject=
+                        participation avg / 100, links to [meetingId]/participation?subject=; 4th card "Midterm & final exam" = for the whole semester, not the week:
+                        mean of each exam's class average % (examSummary; exams can have different maximums), "Midterm 70% · Final 90%",
+                        links to exams/<sem>/<subject>), student list (graded students of the subject) linking to [meetingId]/students/[studentId]?subject=
                         (read-only: student card with the 3 marks, then "Assignments and Activities" = the meeting's assignments of the subject
                         with score and comment + link to them, and "Participation" = score + comment + link to edit; empty → "No comment."); [meetingId]/attendance?subject= = AttendanceForm: one row per graded student with 4 native
                         radios (Present/Late/Absent/Excused, controlled, posted as att-<id>), live counts, "Mark everyone present" (fills the
                         form only), one "Save attendance" → toast + back to the meeting (saveAttendanceAction: own meeting + teaches);
                         [meetingId]/participation?subject= = ParticipationForm: per student a 0–100 score (part-<id>) + optional comment ≤ 2000
                         (note-<id>), live class average, "Save participation" (saveParticipationAction, same checks); the student summary
-                        shows the comment); [semesterId]/[subjectId] shows the batches an admin
+                        shows the comment); exams/ = "Midterm & final exam": semester picker + subject cards ("n of 2", examCounts)
+                        like Assignments; [semesterId]/[subjectId] = table (name, Midterm/Final pill, date, "n of N" scored, "avg / max (pct%)",
+                        edit + delete; "Register exam" hidden once both exist); new/ + [examId]/edit = ExamForm: read-only name built live
+                        (examName: "<Subject> Midterm|Final exam - <year> - 1st|2nd Semester", never stored), Midterm/Final native radios (a kind
+                        already registered shows examTakenMessage + link to edit it and disables the button; the server refuses it too),
+                        date, maximum points 1–1000, live class average, per student optional score 0..max + comment ≤ 2000; the free kind
+                        is pre-picked; both taken → empty state with edit links. Actions in exams/actions.ts (requireTeacher + teaches);
+                        [semesterId]/[subjectId] shows the batches an admin
                         assigned (read-only chips; teachers can't bind batches) and, once a batch is assigned, shows 5 class averages
                         (gradeAverages: per type over students who have it, total over students with ≥ 1 grade) above the students; .../[studentId] = student card + GradeForm
                         (4 grades, live total, comment; a save toasts and returns to the subject's students via useSavedRedirect). Every page/action: requireTeacher() + teaches(semester, subject)
@@ -127,7 +136,9 @@ components/   records/ (GradeAverages = 5-indicator row, RankingList = ranked ro
 lib/auth/     roles (client-safe), sync, session, login (completeLogin: shared end of password + passkey sign-in), passkey
               (WebAuthn via @simplewebauthn/server), password (Argon2id), password-rules, tokens, rate-limit, email (EmailJS), audit,
               first-sign-in, account (own profile + change password; account-shared = client-safe types)
-lib/          class-work.ts (server: listMeetings, getMeeting, insert/update/deleteMeeting, meetingStudents, meetingAssignmentCount,
+lib/          exam.ts (server: examCounts, listExams, getExam, examTaken, saveExam, examScoresAbove, deleteExam; students via
+              assignmentStudents), exam-shared.ts (client-safe: EXAM_KINDS, parseExam, examName, examTakenMessage),
+              class-work.ts (server: listMeetings, getMeeting, insert/update/deleteMeeting, meetingStudents, meetingAssignmentCount,
               saveAttendance, saveParticipation), class-work-shared.ts (client-safe: ATTENDANCE, parseMeeting, parseAttendance,
               parseParticipation, meetingSummary), assignment.ts (server: assignmentSubject, assignmentCounts, listAssignments, assignmentStudents, getAssignment,
               saveAssignment, scoresAbove, deleteAssignment, assignmentRanking), assignment-shared.ts (client-safe: parseAssignment, scoreAverage),
@@ -201,6 +212,11 @@ Conventions:
   also have a **comment** (`assignment_scores.comment`, migration 023, ≤ 2000): a row holds a score, a comment or both
   (score NULL allowed, CHECK one of them); "scored" everywhere means `score IS NOT NULL` (list count, ranking, the
   meeting's %). Saving: score or comment → upsert both; neither → row removed.
+- **Exams** (migration 024): `exams` (semester, subject, `kind` midterm|final, `held_on`, `max_score` 1–1000, `updated_by`;
+  **`UNIQUE (academic_semester_id, subject_id, kind)`** = one midterm + one final per semester and subject) and `exam_scores`
+  (exam, student, `score` 0..max or NULL, `comment` ≤ 2000, CHECK one of them). Keyed by semester + subject like assignments
+  (shared by the subject's teachers); students = `assignmentStudents`; saving as `saveAssignment` (blank score + comment →
+  row removed). The name is built, not stored. Separate from the 0–25 `grades.exams` grade (user's choice: keep separate).
 - **Class work** (migration 020): `class_meetings` (teacher, semester, name ≤ 150, `held_on`) belong to **one teacher**
   (every query filters `teacher_id`; created only in a semester they teach in). `class_meeting_marks` (meeting, subject,
   student: `attendance` present|late|absent|excused, `assignments`/`participation` 0–100, NULL = not given). Students of
@@ -300,7 +316,7 @@ Node's `fetch` (used by the Neon driver) needs the proxy flags here; Vercel does
 NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt npx --yes tsx scripts/batches.test.ts
 ```
 
-Same prefix for `class-work`, `passkeys`, `assignments`, `student-records`, `gradings`, `dashboard`, `students`, `teachers`, `subjects`, `batches`, `academic-semesters`, `admins`, `users`, `auth` tests and for `scripts/migrate.ts db/migrations/<file>.sql`.
+Same prefix for `exams`, `class-work`, `passkeys`, `assignments`, `student-records`, `gradings`, `dashboard`, `students`, `teachers`, `subjects`, `batches`, `academic-semesters`, `admins`, `users`, `auth` tests and for `scripts/migrate.ts db/migrations/<file>.sql`.
 The sign-in browser test starts its own `next start` (run `npm run build` first; emails go to a local outbox file):
 
 ```bash
@@ -339,7 +355,7 @@ semester), 006 admins, 007 auth (users, user_roles, tokens, sessions, rate limit
 `scripts/backfill-users.ts`), 008 token purpose (setup | reset), 009 admin/teacher photos, 010 users.photo (avatar), 011 users.disabled_at (admin block), 012 academic semesters, 013 drop teacher_subjects (applied after
 the deploy that stopped reading it), 014 gradings (subject_batches, grades), 015 delete accounts whose email is in no role table, 016 new grade columns (attendance, assignments, exams), 017 drop the old grade columns (midterm, presence, final_exam;
 it also deleted the 9 old-type grade rows). 016b-clear-old-grades.sql was never run and is obsolete: it reads the dropped
-columns and would fail. 018 assignments (assignments, assignment_scores), 019 passkeys (user_passkeys, webauthn_challenges, sessions.method), 020 class work (class_meetings, class_meeting_marks), 021 assignments.meeting_id (deleted the 4 existing assignments), 022 class_meeting_marks.participation_comment, 023 assignment_scores.comment (score nullable, score-or-comment check). A migration that removes something production code still reads must wait
+columns and would fail. 018 assignments (assignments, assignment_scores), 019 passkeys (user_passkeys, webauthn_challenges, sessions.method), 020 class work (class_meetings, class_meeting_marks), 021 assignments.meeting_id (deleted the 4 existing assignments), 022 class_meeting_marks.participation_comment, 023 assignment_scores.comment (score nullable, score-or-comment check), 024 exams (exams, exam_scores). A migration that removes something production code still reads must wait
 for that code's deploy, since the database is shared. Production uses the same database, so a migration is live immediately — note it in the PR.
 
 ## Git, PRs and deployment

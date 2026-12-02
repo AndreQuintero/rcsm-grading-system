@@ -15,6 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { periodLabel } from "@/lib/academic-semester";
 import { getMeeting, meetingAssignmentCount, meetingStudents } from "@/lib/class-work";
 import { formatDate } from "@/lib/dates";
+import { listExams } from "@/lib/exam";
 import { requireTeacher, teacherSubjects } from "@/lib/grading";
 
 type Params = { meetingId: string };
@@ -69,7 +70,9 @@ async function Summary({ params, searchParams }: { params: Promise<Params>; sear
       </>
     );
 
-  const [students, assignments] = await Promise.all([meetingStudents(m.id, m.semesterId, subject.id), meetingAssignmentCount(m.id, subject.id)]);
+  const [students, assignments, exams] = await Promise.all([
+    meetingStudents(m.id, m.semesterId, subject.id), meetingAssignmentCount(m.id, subject.id), listExams(m.semesterId, subject.id),
+  ]);
 
   return (
     <>
@@ -91,7 +94,7 @@ async function Summary({ params, searchParams }: { params: Promise<Params>; sear
         />
       </div>
 
-      <ClassWorkAverages marks={students.map((s) => s.marks)} assignments={assignments} assignmentsHref={`/teacher/assignments/${m.semesterId}/${subject.id}?meeting=${m.id}`} attendanceHref={`${base}/attendance?subject=${subject.id}`} participationHref={`${base}/participation?subject=${subject.id}`} />
+      <ClassWorkAverages marks={students.map((s) => s.marks)} assignments={assignments} assignmentsHref={`/teacher/assignments/${m.semesterId}/${subject.id}?meeting=${m.id}`} attendanceHref={`${base}/attendance?subject=${subject.id}`} participationHref={`${base}/participation?subject=${subject.id}`} exams={exams} examsHref={`/teacher/gradings/exams/${m.semesterId}/${subject.id}`} />
 
       <section aria-labelledby="students" className={panel}>
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
