@@ -1,6 +1,8 @@
-import { CalendarCheck, ChevronRight, ClipboardList, MessagesSquare } from "lucide-react";
+import { CalendarCheck, ChevronRight, ClipboardList, FileText, MessagesSquare } from "lucide-react";
 import Link from "next/link";
 import { attendanceLabel, meetingSummary, type Marks } from "@/lib/class-work-shared";
+import type { ExamRow } from "@/lib/exam";
+import { examKindLabel } from "@/lib/exam-shared";
 import { cn } from "@/lib/utils";
 
 const one = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
@@ -17,11 +19,20 @@ export function AttendanceBadge({ value }: { value: Marks["attendance"] }) {
   return <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium", ATTENDANCE_TONE[value])}>{attendanceLabel(value)}</span>;
 }
 
-// The weekly meeting's three class work cards for one subject, each opening its page: attendance rate with the counts,
-// the class average % earned in the meeting's assignments, and the participation average out of 100.
-export function ClassWorkAverages({ marks, assignments, assignmentsHref, attendanceHref, participationHref }: {
-  marks: Marks[]; assignments: number; assignmentsHref: string; attendanceHref: string; participationHref: string;
+// The class average % of each exam scored so far, and their mean (exams may have different maximum points, so the
+// percentages are averaged rather than the points). null when no exam has a score yet.
+export function examSummary(exams: ExamRow[]) {
+  const pcts = exams.filter((e) => e.avg !== null).map((e) => ({ kind: e.kind, pct: Math.round((e.avg! / e.maxScore) * 100) }));
+  return { pcts, avg: pcts.length ? Math.round(pcts.reduce((a, b) => a + b.pct, 0) / pcts.length) : null };
+}
+
+// The weekly meeting's class work cards for one subject, each opening its page: attendance rate with the counts,
+// the class average % earned in the meeting's assignments, the participation average out of 100, and (for the whole
+// semester, not the week) the average % of the subject's midterm and final exam.
+export function ClassWorkAverages({ marks, assignments, assignmentsHref, attendanceHref, participationHref, exams, examsHref }: {
+  marks: Marks[]; assignments: number; assignmentsHref: string; attendanceHref: string; participationHref: string; exams: ExamRow[]; examsHref: string;
 }) {
+  const ex = examSummary(exams);
   const s = meetingSummary(marks);
   const c = s.attendance.counts;
   const card = "flex h-full flex-col gap-3 rounded-[1.75rem] border border-border/70 bg-card p-6";
@@ -39,7 +50,7 @@ export function ClassWorkAverages({ marks, assignments, assignmentsHref, attenda
   return (
     <section aria-labelledby="summary">
       <h2 id="summary" className="sr-only">Class work</h2>
-      <ul className="grid gap-4 md:grid-cols-3">
+      <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <li>
           <Link href={attendanceHref} className={linkCard}>
             <span className="flex items-start justify-between gap-2">{head(CalendarCheck, "bg-success/12 text-success", "Attendance")}{chevron}</span>
@@ -63,6 +74,17 @@ export function ClassWorkAverages({ marks, assignments, assignmentsHref, attenda
             <span className="flex items-start justify-between gap-2">{head(MessagesSquare, "bg-amber-500/12 text-amber-700", "Participation")}{chevron}</span>
             <span className={big}>{s.participation.avg === null ? "–" : one(s.participation.avg)}<span className={small}> / 100</span></span>
             <span className="text-sm text-muted-foreground">{s.participation.n ? `${scored(s.participation.n)} scored` : "No scores yet. Open to give them."}</span>
+          </Link>
+        </li>
+        <li>
+          <Link href={examsHref} className={linkCard}>
+            <span className="flex items-start justify-between gap-2">{head(FileText, "bg-sidebar text-white", "Midterm & final exam")}{chevron}</span>
+            <span className={big}>{ex.avg === null ? "–" : `${ex.avg}%`}<span className={small}> average</span></span>
+            <span className="text-sm text-muted-foreground">
+              {ex.pcts.length
+                ? `${ex.pcts.map((p) => `${examKindLabel(p.kind)} ${p.pct}%`).join(" · ")} · this semester`
+                : exams.length ? "Not scored yet. Open to score them." : "No exams yet this semester. Open to register them."}
+            </span>
           </Link>
         </li>
       </ul>
