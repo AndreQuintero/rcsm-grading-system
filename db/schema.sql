@@ -200,6 +200,12 @@ CREATE TABLE IF NOT EXISTS grades (
   assignments numeric(5,2) CHECK (assignments BETWEEN 0 AND 25), -- assignments and activities
   participation numeric(5,2) CHECK (participation BETWEEN 0 AND 25),
   exams numeric(5,2) CHECK (exams BETWEEN 0 AND 25), -- midterm & final exam
+  -- worked-out semester averages (lib/final-grades.ts); a final grade follows its average unless its type is in `edited`
+  attendance_avg numeric(5,2) CHECK (attendance_avg BETWEEN 0 AND 25),
+  assignments_avg numeric(5,2) CHECK (assignments_avg BETWEEN 0 AND 25),
+  participation_avg numeric(5,2) CHECK (participation_avg BETWEEN 0 AND 25),
+  exams_avg numeric(5,2) CHECK (exams_avg BETWEEN 0 AND 25),
+  edited text[] NOT NULL DEFAULT '{}',
   comment text CHECK (char_length(comment) <= 2000),
   updated_at timestamptz NOT NULL DEFAULT now(),
   updated_by int REFERENCES users(id) ON DELETE SET NULL,

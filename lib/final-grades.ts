@@ -7,7 +7,8 @@ import { sql } from "@/lib/db";
 //   assignments   = mean over the weekly meetings of the % of points earned in that meeting's assignments (scored ones only)
 //   participation = mean of the weekly participation scores (0–100)
 //   exams         = mean of the % earned in the midterm and the final (scored ones only)
-// The teacher's comment on the row is kept. Called after every write that changes one of those sources.
+// These averages go to the *_avg columns; the final grade (the column every page reads) follows its average unless the
+// teacher set a different one (its type is in `edited`). The comment is kept. Called after every write that changes a source.
 // trunc(round(x, 10), 2) = 2 decimals cut off; rounding to 10 places first drops division noise (3 × 0.333… must give 1).
 export const FINAL_GRADES_SQL = `
   WITH marks AS (
@@ -38,15 +39,19 @@ export const FINAL_GRADES_SQL = `
     UNION SELECT subject_id, student_id FROM asg UNION SELECT subject_id, student_id FROM ex
     UNION SELECT subject_id, student_id FROM grades WHERE academic_semester_id = $1 AND ($2::int IS NULL OR subject_id = $2)
   )
-  INSERT INTO grades (academic_semester_id, subject_id, student_id, attendance, assignments, participation, exams)
-  SELECT $1, k.subject_id, k.student_id, att.v, asg.v, par.v, ex.v
+  INSERT INTO grades (academic_semester_id, subject_id, student_id, attendance, assignments, participation, exams,
+    attendance_avg, assignments_avg, participation_avg, exams_avg)
+  SELECT $1, k.subject_id, k.student_id, att.v, asg.v, par.v, ex.v, att.v, asg.v, par.v, ex.v
   FROM keys k
   LEFT JOIN att USING (subject_id, student_id) LEFT JOIN par USING (subject_id, student_id)
   LEFT JOIN asg USING (subject_id, student_id) LEFT JOIN ex USING (subject_id, student_id)
   ON CONFLICT (academic_semester_id, subject_id, student_id) DO UPDATE SET
-    attendance = EXCLUDED.attendance, assignments = EXCLUDED.assignments, participation = EXCLUDED.participation, exams = EXCLUDED.exams
-  WHERE (grades.attendance, grades.assignments, grades.participation, grades.exams)
-    IS DISTINCT FROM (EXCLUDED.attendance, EXCLUDED.assignments, EXCLUDED.participation, EXCLUDED.exams)`;
+    attendance_avg = EXCLUDED.attendance_avg, assignments_avg = EXCLUDED.assignments_avg,
+    participation_avg = EXCLUDED.participation_avg, exams_avg = EXCLUDED.exams_avg,
+    attendance = CASE WHEN 'attendance' = ANY(grades.edited) THEN grades.attendance ELSE EXCLUDED.attendance_avg END,
+    assignments = CASE WHEN 'assignments' = ANY(grades.edited) THEN grades.assignments ELSE EXCLUDED.assignments_avg END,
+    participation = CASE WHEN 'participation' = ANY(grades.edited) THEN grades.participation ELSE EXCLUDED.participation_avg END,
+    exams = CASE WHEN 'exams' = ANY(grades.edited) THEN grades.exams ELSE EXCLUDED.exams_avg END`;
 
 // Recomputes the final grades of one subject in a semester, or of every subject when subjectId is null.
 export async function syncGrades(semesterId: number, subjectId: number | null = null): Promise<void> {

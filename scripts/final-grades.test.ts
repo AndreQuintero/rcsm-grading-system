@@ -75,11 +75,26 @@ const none = new Map<number, string | null>();
     assert.equal((await grades(s1.id)).exams, 21.25, "(80% + 90%) / 2 = 85% → 21.25");
     assert.equal((await grades(s2.id)).exams, 12.5, "only the midterm: 50% → 12.5");
 
-    // the teacher's comment is kept by the sync, and a comment save keeps the grades
-    await saveGrades(sem.id, subj.id, s1.id, null, "Keeps going");
+    // the teacher's own final grades: blank or equal to the average follows the average; a different value is kept
+    // (the average is still worked out next to it) and stays when class work changes
+    const avgs = { attendance: 25, assignments: 20.83, participation: 22.5, exams: 21.25 };
+    let g1 = (await studentGrading(sem.id, subj.id, s1.id))!;
+    assert.deepEqual([g1.grades, g1.averages, g1.edited], [avgs, avgs, []]);
+    await saveGrades(sem.id, subj.id, s1.id, null, { attendance: null, assignments: 20.83, participation: 24, exams: 18.5, comment: "Keeps going" });
     await syncGrades(sem.id, subj.id);
-    const g1 = (await studentGrading(sem.id, subj.id, s1.id))!;
-    assert.deepEqual([g1.comment, g1.grades], ["Keeps going", { attendance: 25, assignments: 20.83, participation: 22.5, exams: 21.25 }]);
+    g1 = (await studentGrading(sem.id, subj.id, s1.id))!;
+    assert.deepEqual([g1.comment, g1.grades, g1.averages, [...g1.edited].sort()],
+      ["Keeps going", { attendance: 25, assignments: 20.83, participation: 24, exams: 18.5 }, avgs, ["exams", "participation"]]);
+    // a source changes: followed grades move with their average, the teacher's own don't
+    await saveParticipation(w1, subj.id, listed, new Map([[s1.id, { score: 100, comment: null }], [s2.id, { score: 100, comment: null }]]));
+    g1 = (await studentGrading(sem.id, subj.id, s1.id))!;
+    assert.deepEqual([g1.grades.participation, g1.averages.participation], [24, 25], "own 24 kept, average now 25");
+    // typing the average again (or leaving it blank) makes it follow the average again
+    await saveGrades(sem.id, subj.id, s1.id, null, { attendance: null, assignments: null, participation: 25, exams: null, comment: "Keeps going" });
+    g1 = (await studentGrading(sem.id, subj.id, s1.id))!;
+    assert.deepEqual([g1.grades, g1.edited], [{ attendance: 25, assignments: 20.83, participation: 25, exams: 21.25 }, []]);
+    await saveParticipation(w1, subj.id, listed, new Map([[s1.id, { score: 80, comment: null }], [s2.id, { score: 100, comment: null }]]));
+    assert.equal((await grades(s1.id)).participation, 22.5, "following the average again");
 
     // deleting sources recomputes: the final, then Bob's weekly meeting (its marks and assignments go with it)
     await deleteExam(sem.id, subj.id, fin);

@@ -2,7 +2,7 @@
 // "Gradetest" students, "TchTest" subjects; all removed at the end.
 import assert from "node:assert/strict";
 import { sql } from "../lib/db";
-import { gradeAverages, gradeTotal, homeSummary, overallScore, parseGradeComment, subjectAverages, type Grades } from "../lib/grading-shared";
+import { gradeAverages, gradeTotal, homeSummary, overallScore, parseGrades, subjectAverages, type Grades } from "../lib/grading-shared";
 import {
   bindBatch, saveGrades, studentGrading, studentRecord, subjectGrading, teacherCanSeeStudent, teacherSemesters,
   teacherStudentFilters, teacherStudents, teacherSubjects, teaches, unbindBatch,
@@ -16,18 +16,16 @@ const cleanup = async () => {
   await sql`DELETE FROM subjects WHERE name LIKE 'TchTest %'`;
 };
 const fd = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
-// The grades are worked out by lib/final-grades.ts; these checks set them directly.
-const setGrades = (sem: number, subj: number, student: number, g: Record<string, number | null>) =>
-  sql`UPDATE grades SET attendance = ${g.attendance ?? null}, assignments = ${g.assignments ?? null}, participation = ${g.participation ?? null},
-        exams = ${g.exams ?? null} WHERE academic_semester_id = ${sem} AND subject_id = ${subj} AND student_id = ${student}`;
+const NONE = { attendance: null, participation: null, assignments: null, exams: null, comment: null };
 
 (async () => {
   await cleanup();
   try {
     // parsing and the total
-    assert.deepEqual(parseGradeComment(fd({ comment: " Good " })), { comment: "Good" });
-    assert.deepEqual(parseGradeComment(fd({ comment: " " })), { comment: null });
-    assert.ok(parseGradeComment(fd({ comment: "x".repeat(2001) })).error);
+    assert.deepEqual(parseGrades(fd({ attendance: "20", participation: " ", assignments: "22.65", exams: "0", comment: " Good " })).data,
+      { attendance: 20, participation: null, assignments: 22.65, exams: 0, comment: "Good" });
+    for (const bad of ["26", "-1", "12.555", "25.01", "abc"]) assert.ok(parseGrades(fd({ attendance: bad })).errors?.attendance, bad);
+    assert.ok(parseGrades(fd({ comment: "x".repeat(2001) })).errors?.comment);
     assert.deepEqual(gradeTotal({ attendance: 20, participation: null, assignments: 25, exams: 0 }), { total: 45, given: 3 });
     const av = gradeAverages([
       { attendance: 20, participation: null, assignments: 25, exams: null },
@@ -95,20 +93,17 @@ const setGrades = (sem: number, subj: number, student: number, g: Record<string,
     // saving: allowed for a listed student only, shared by both teachers of the subject
     const [anyUser] = await sql`SELECT id FROM users LIMIT 1`;
     const by = (anyUser?.id as number) ?? null;
-    assert.equal(await saveGrades(sem.id, worship.id, s1.id, by, "Focused"), true);
-    await setGrades(sem.id, worship.id, s1.id, { attendance: 20, assignments: 25 });
-    assert.equal(await saveGrades(sem.id, worship.id, sInactive.id, by, null), false, "inactive student");
-    assert.equal(await saveGrades(sem.id, worship.id, sOther.id, by, null), false, "batch not bound");
-    assert.equal(await saveGrades(sem.id, worship.id, sOut.id, by, null), false, "batch outside the semester");
+    assert.equal(await saveGrades(sem.id, worship.id, s1.id, by, { ...NONE, attendance: 20, assignments: 25, comment: "Focused" }), true);
+    assert.equal(await saveGrades(sem.id, worship.id, sInactive.id, by, NONE), false, "inactive student");
+    assert.equal(await saveGrades(sem.id, worship.id, sOther.id, by, NONE), false, "batch not bound");
+    assert.equal(await saveGrades(sem.id, worship.id, sOut.id, by, NONE), false, "batch outside the semester");
     const g = await studentGrading(sem.id, worship.id, s1.id);
     assert.deepEqual(g!.grades, { attendance: 20, participation: null, assignments: 25, exams: null });
     assert.equal(g!.comment, "Focused");
     assert.equal(await studentGrading(sem.id, worship.id, sInactive.id), null);
     assert.equal(await studentGrading(sem.id, music.id, s1.id), null, "grades are per subject");
     // the other teacher edits the same row
-    await saveGrades(sem.id, worship.id, s1.id, by, null);
-    assert.equal((await studentGrading(sem.id, worship.id, s1.id))!.grades.assignments, 25, "a comment save keeps the grades");
-    await setGrades(sem.id, worship.id, s1.id, { attendance: 22, participation: 25, assignments: 25, exams: 25 });
+    await saveGrades(sem.id, worship.id, s1.id, by, { attendance: 22, participation: 25, assignments: 25, exams: 25, comment: null });
     assert.equal(gradeTotal((await studentGrading(sem.id, worship.id, s1.id))!.grades).total, 97);
     assert.deepEqual((await teacherSubjects(sem.id, t2.id)).map((s) => [s.batches, s.students, s.complete]), [[1, 2, 1]]);
 

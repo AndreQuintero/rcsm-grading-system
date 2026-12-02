@@ -88,7 +88,15 @@ async function Subject({ params }: { params: Promise<Params> }) {
                     {GRADE_TYPES.map((t) => (
                       <span key={t.key} className="hidden text-center lg:block">
                         <span className="block text-[0.7rem] text-muted-foreground">{t.short}</span>
-                        <span className="font-medium tabular-nums">{s.grades[t.key] ?? "–"}</span>
+                        <span className="font-medium tabular-nums">
+                          {s.grades[t.key] ?? "–"}
+                          {/* a final grade the teacher set apart from the semester average */}
+                          {s.grades[t.key] !== null && s.grades[t.key] !== s.averages[t.key] && (
+                            <span className="ml-0.5 align-super text-xs text-amber-700" title={`Different from the semester average (${s.averages[t.key] ?? "none yet"})`}>
+                              *<span className="sr-only"> (different from the semester average, {s.averages[t.key] ?? "none yet"})</span>
+                            </span>
+                          )}
+                        </span>
                       </span>
                     ))}
                     <span className="hidden text-right lg:block">

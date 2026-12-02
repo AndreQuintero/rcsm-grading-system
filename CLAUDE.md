@@ -98,7 +98,9 @@ app/
                         [semesterId]/[subjectId] shows the batches an admin
                         assigned (read-only chips; teachers can't bind batches) and, once a batch is assigned, shows 5 class averages
                         (gradeAverages: per type over students who have it, total over students with ≥ 1 grade) above the students; .../[studentId] = student card + GradeForm
-                        (the 4 grades read-only with where each comes from, total, comment = the only input, "Save comment"; a save toasts and returns to the subject's students via useSavedRedirect). Every page/action: requireTeacher() + teaches(semester, subject)
+                        (4 inputs 0–25, 2 decimals, prefilled with the final grade; blank = use the average; a value ≠ its semester
+                        average shows an amber "This final grade is different from the average for the semester: X / 25" + "Use the
+                        average"; the student list marks such a grade with an amber *; live total, comment; a save toasts and returns to the subject's students via useSavedRedirect). Every page/action: requireTeacher() + teaches(semester, subject)
   teacher/assignments/  "Assignments": same first screen as Gradings (semester picker + subject cards with assignment counts);
                         [semesterId]/[subjectId] = list (weekly meeting (SearchSelect, ?meeting=; from a meeting the back link returns to it
                         and Register pre-picks it) + name + date (SearchSelect over the dates that have assignments, first option "Any date"; no native date field because Safari pre-fills it; the meeting filter likewise starts with "All weekly meetings") filters, 10 per page, newest date first; Weekly meeting column; students scored
@@ -196,16 +198,17 @@ Conventions:
   `attendance`, `assignments` (assignments and activities), `participation`, `exams` (midterm & final exam) each
   `numeric(5,2)` 0–25 or NULL = not given (migration 016, decimals since 025; labels + `short` headers in `GRADE_TYPES`), `comment` ≤ 2000, `updated_by`).
   Batches are bound to a subject by an **admin** (Semesters → Assign batches); teachers only see them.
-  **The 4 grades are worked out, not typed** (`lib/final-grades.ts`, `syncGrades(semester, subject?)`, user's request): each =
+  **The 4 grades are worked out, and teachers may override them** (`lib/final-grades.ts`, `syncGrades(semester, subject?)`, user's request): each =
   student's % × 25 with **2 decimals cut off, never rounded** (22.6565… → 22.65; `trunc(round(x, 10), 2)`, the inner round
   drops division noise), NULL when nothing to grade. Totals/averages likewise 2 decimals (`twoDecimals` in grading-shared,
   dashboard ranking `trunc(…, 2)`). attendance = (present + late) / (present + late + absent) over all
   weekly meetings of the subject (any teacher), excused left out; assignments = mean over weekly meetings of the % of points
   earned in that meeting's scored assignments; participation = mean of the weekly 0–100 scores; exams = mean of the midterm
-  and final % (scored ones). Stored in `grades` so every reader is unchanged; recomputed at the end of saveAttendance,
+  and final % (scored ones). The averages go to `*_avg` (migration 026); the final columns (read everywhere) follow them unless the type is in
+  `edited` (the teacher saved a different value; saving blank or the average itself un-edits it). Stored in `grades` so every reader is unchanged; recomputed at the end of saveAttendance,
   saveParticipation, deleteMeeting, saveAssignment, deleteAssignment, saveExam, deleteExam (any new write to those
-  sources must call it too). The teacher only saves the comment (`saveGrades(…, comment)`, `parseGradeComment`); sync-made
-  rows have `updated_by` NULL ("Comment last saved by" shows only when set). `scripts/sync-grades.ts` recomputes every
+  sources must call it too). `saveGrades` (grades + comment, `parseGrades` 0–25 with ≤ 2 decimals) decides
+  `edited` in SQL against the stored averages; sync-made rows have `updated_by` NULL ("Last saved by" shows only when set). `scripts/sync-grades.ts` recomputes every
   semester (run once after the deploy that introduced it).
   Keyed by semester + subject, so every teacher of that subject in that semester shares batches and grades (last save
   wins, "Last saved by" shown). Only the semester's batches can be bound; a student is graded when their batch is bound
@@ -366,7 +369,7 @@ semester), 006 admins, 007 auth (users, user_roles, tokens, sessions, rate limit
 `scripts/backfill-users.ts`), 008 token purpose (setup | reset), 009 admin/teacher photos, 010 users.photo (avatar), 011 users.disabled_at (admin block), 012 academic semesters, 013 drop teacher_subjects (applied after
 the deploy that stopped reading it), 014 gradings (subject_batches, grades), 015 delete accounts whose email is in no role table, 016 new grade columns (attendance, assignments, exams), 017 drop the old grade columns (midterm, presence, final_exam;
 it also deleted the 9 old-type grade rows). 016b-clear-old-grades.sql was never run and is obsolete: it reads the dropped
-columns and would fail. 018 assignments (assignments, assignment_scores), 019 passkeys (user_passkeys, webauthn_challenges, sessions.method), 020 class work (class_meetings, class_meeting_marks), 021 assignments.meeting_id (deleted the 4 existing assignments), 022 class_meeting_marks.participation_comment, 023 assignment_scores.comment (score nullable, score-or-comment check), 024 exams (exams, exam_scores), 025 grades columns → numeric(5,2). A migration that removes something production code still reads must wait
+columns and would fail. 018 assignments (assignments, assignment_scores), 019 passkeys (user_passkeys, webauthn_challenges, sessions.method), 020 class work (class_meetings, class_meeting_marks), 021 assignments.meeting_id (deleted the 4 existing assignments), 022 class_meeting_marks.participation_comment, 023 assignment_scores.comment (score nullable, score-or-comment check), 024 exams (exams, exam_scores), 025 grades columns → numeric(5,2), 026 grades *_avg + edited (teacher overrides). A migration that removes something production code still reads must wait
 for that code's deploy, since the database is shared. Production uses the same database, so a migration is live immediately — note it in the PR.
 
 ## Git, PRs and deployment

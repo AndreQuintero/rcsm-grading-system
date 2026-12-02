@@ -76,7 +76,8 @@ export async function subjectGrading(semesterId: number, subjectId: number) {
         ORDER BY b.year, b.semester, b.number`,
     sql.query(
       `SELECT g.id, concat_ws(' ', g.first_name, g.middle_name, g.last_name) AS name, g.status, g.photo IS NOT NULL AS has_photo,
-         b.number, b.year, b.semester, gr.attendance, gr.assignments, gr.participation, gr.exams
+         b.number, b.year, b.semester, gr.attendance, gr.assignments, gr.participation, gr.exams,
+         gr.attendance_avg, gr.assignments_avg, gr.participation_avg, gr.exams_avg
        FROM (${gradedStudents()}) g
        JOIN batches b ON b.id = g.bound_batch
        LEFT JOIN grades gr ON gr.academic_semester_id = $1 AND gr.subject_id = $2 AND gr.student_id = g.id
@@ -94,6 +95,7 @@ export async function subjectGrading(semesterId: number, subjectId: number) {
       id: s.id as number, name: s.name as string, status: s.status as string, hasPhoto: s.has_photo as boolean,
       batch: label(s),
       grades: { attendance: s.attendance, assignments: s.assignments, participation: s.participation, exams: s.exams } as Grades,
+      averages: { attendance: s.attendance_avg, assignments: s.assignments_avg, participation: s.participation_avg, exams: s.exams_avg } as Grades,
     })),
   };
 }
@@ -104,7 +106,8 @@ export async function studentGrading(semesterId: number, subjectId: number, stud
     `SELECT g.id, concat_ws(' ', g.first_name, g.middle_name, g.last_name) AS name, g.email, g.status,
        date_part('year', age(current_date, g.date_of_birth))::int AS age, g.photo IS NOT NULL AS has_photo,
        b.number, b.year, b.semester,
-       gr.attendance, gr.assignments, gr.participation, gr.exams, gr.comment,
+       gr.attendance, gr.assignments, gr.participation, gr.exams, gr.comment, coalesce(gr.edited, '{}') AS edited,
+       gr.attendance_avg, gr.assignments_avg, gr.participation_avg, gr.exams_avg,
        to_char(gr.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') AS updated, u.username AS updated_by
      FROM (${gradedStudents()}) g
      JOIN batches b ON b.id = g.bound_batch
@@ -119,6 +122,8 @@ export async function studentGrading(semesterId: number, subjectId: number, stud
     age: r.age as number, hasPhoto: r.has_photo as boolean,
     batch: batchLabel(r as { number: number; year: number; semester: number }),
     grades: { attendance: r.attendance, assignments: r.assignments, participation: r.participation, exams: r.exams } as Grades,
+    averages: { attendance: r.attendance_avg, assignments: r.assignments_avg, participation: r.participation_avg, exams: r.exams_avg } as Grades,
+    edited: r.edited as string[],
     comment: (r.comment as string) ?? "",
     updated: (r.updated as string) ?? null,
     updatedBy: (r.updated_by as string) ?? null,
@@ -245,17 +250,28 @@ export async function unbindBatch(semesterId: number, subjectId: number, batchId
   await sql`DELETE FROM subject_batches WHERE academic_semester_id = ${semesterId} AND subject_id = ${subjectId} AND batch_id = ${batchId}`;
 }
 
-// Saves the teacher's comment only for a student the subject grades (same rule as studentGrading); false otherwise.
-// The 4 grades themselves are worked out from class work, assignments and exams (lib/final-grades.ts).
-export async function saveGrades(semesterId: number, subjectId: number, studentId: number, userId: number | null, comment: string | null): Promise<boolean> {
+// Saves a student's final grades + comment, only for a student the subject grades (same rule as studentGrading);
+// false otherwise. A grade left blank, or equal to the worked-out semester average, follows the average (and keeps
+// following it as class work changes); any other value is the teacher's own and is kept (its type goes into `edited`).
+export async function saveGrades(
+  semesterId: number, subjectId: number, studentId: number, userId: number | null, g: Grades & { comment: string | null },
+): Promise<boolean> {
+  const keys = ["attendance", "assignments", "participation", "exams"];
+  const own = (k: string) => `CASE WHEN EXCLUDED.${k} IS NOT NULL AND EXCLUDED.${k} IS DISTINCT FROM grades.${k}_avg THEN '${k}' END`;
+  const final = (k: string) => `${k} = CASE WHEN EXCLUDED.${k} IS NULL OR EXCLUDED.${k} = grades.${k}_avg THEN grades.${k}_avg ELSE EXCLUDED.${k} END`;
+  // a list of the non-null entries (Postgres array without its NULLs)
+  const list = (items: string[]) => `ARRAY(SELECT x FROM unnest(ARRAY[${items.join(", ")}]::text[]) x WHERE x IS NOT NULL)`;
   const rows = await sql.query(
-    `INSERT INTO grades (academic_semester_id, subject_id, student_id, comment, updated_by)
-     SELECT $1, $2, $3, $4, $5
+    `INSERT INTO grades (academic_semester_id, subject_id, student_id, attendance, assignments, participation, exams, comment, updated_by, edited)
+     SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9,
+       ${list(keys.map((k, i) => `CASE WHEN $${i + 4}::numeric IS NOT NULL THEN '${k}' END`))}
      WHERE EXISTS (SELECT 1 FROM (${gradedStudents()}) g WHERE g.id = $3)
      ON CONFLICT (academic_semester_id, subject_id, student_id) DO UPDATE SET
+       ${keys.map(final).join(", ")},
+       edited = ${list(keys.map(own))},
        comment = EXCLUDED.comment, updated_by = EXCLUDED.updated_by, updated_at = now()
      RETURNING student_id`,
-    [semesterId, subjectId, studentId, comment, userId],
+    [semesterId, subjectId, studentId, g.attendance, g.assignments, g.participation, g.exams, g.comment, userId],
   );
   return rows.length > 0;
 }

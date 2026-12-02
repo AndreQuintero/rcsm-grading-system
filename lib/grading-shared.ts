@@ -25,11 +25,27 @@ export function gradeTotal(g: Partial<Grades>) {
   return { total: Math.round(given.reduce((a, b) => a + b, 0) * 100) / 100, given: given.length };
 }
 
-// The final grading form only takes the teacher's comment (the grades are worked out). Validates untrusted input.
-export function parseGradeComment(formData: FormData): { comment: string | null; error?: undefined } | { error: string; comment?: undefined } {
+// A typed grade: 0–25 with at most 2 decimals, else null.
+export const asGrade = (raw: string) => (/^\d{1,2}(\.\d{1,2})?$/.test(raw.trim()) && Number(raw) <= GRADE_MAX ? Number(raw) : null);
+
+// Blank = follow the semester average; otherwise a number from 0 to 25 with at most 2 decimals. Validates untrusted input.
+export function parseGrades(formData: FormData):
+  | { data: Grades & { comment: string | null }; errors?: undefined }
+  | { errors: Record<string, string>; data?: undefined } {
+  const errors: Record<string, string> = {};
+  const data = { comment: null } as Grades & { comment: string | null };
+  for (const t of GRADE_TYPES) {
+    const raw = String(formData.get(t.key) ?? "").trim();
+    const v = asGrade(raw);
+    if (raw === "") data[t.key] = null;
+    else if (v !== null) data[t.key] = v;
+    else errors[t.key] = `Enter a number from 0 to ${GRADE_MAX} with at most 2 decimals, or leave it empty to use the average.`;
+  }
   const comment = String(formData.get("comment") ?? "").trim();
-  if (comment.length > COMMENT_MAX) return { error: `Use at most ${COMMENT_MAX} characters.` };
-  return { comment: comment || null };
+  if (comment.length > COMMENT_MAX) errors.comment = `Use at most ${COMMENT_MAX} characters.`;
+  data.comment = comment || null;
+  if (Object.keys(errors).length) return { errors };
+  return { data };
 }
 
 // Class averages for a subject. Each type averages only the students who have that grade; the total averages
