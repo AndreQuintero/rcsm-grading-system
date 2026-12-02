@@ -97,3 +97,18 @@ export async function examScoresAbove(id: number, maxScore: number, keep: number
 export async function deleteExam(semesterId: number, subjectId: number, id: number): Promise<void> {
   await sql`DELETE FROM exams WHERE id = ${id} AND academic_semester_id = ${semesterId} AND subject_id = ${subjectId}`;
 }
+
+export type StudentExam = { id: number; kind: ExamKind; heldOn: string; maxScore: number; score: number | null; comment: string | null };
+
+// One student's midterm and final of this semester + subject (midterm first): their score and comment, null when none.
+export async function studentExams(semesterId: number, subjectId: number, studentId: number): Promise<StudentExam[]> {
+  const rows = await sql`
+    SELECT e.id, e.kind, e.held_on::text AS held_on, e.max_score, sc.score, sc.comment
+    FROM exams e LEFT JOIN exam_scores sc ON sc.exam_id = e.id AND sc.student_id = ${studentId}
+    WHERE e.academic_semester_id = ${semesterId} AND e.subject_id = ${subjectId}
+    ORDER BY e.kind = 'final', e.id`;
+  return rows.map((r) => ({
+    id: r.id as number, kind: r.kind as ExamKind, heldOn: r.held_on as string, maxScore: r.max_score as number,
+    score: (r.score as number | null) ?? null, comment: (r.comment as string | null) ?? null,
+  }));
+}

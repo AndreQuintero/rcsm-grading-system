@@ -10,6 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { periodLabel } from "@/lib/academic-semester";
 import { getMeeting, meetingStudentAssignments, meetingStudents } from "@/lib/class-work";
 import { formatDate } from "@/lib/dates";
+import { studentExams } from "@/lib/exam";
+import { examKindLabel } from "@/lib/exam-shared";
 import { requireTeacher, teaches } from "@/lib/grading";
 import { getSubject } from "@/lib/subject";
 
@@ -41,11 +43,15 @@ async function Student({ params, searchParams }: { params: Promise<Params>; sear
   if (![meetingId, studentId, subjectId].every((n) => Number.isInteger(n) && n > 0)) notFound();
   const m = await getMeeting(teacherId, meetingId);
   if (!m || !(await teaches(m.semesterId, subjectId, teacherId))) notFound();
-  const [[s], sub, assignments] = await Promise.all([
+  const [[s], sub, assignments, exams] = await Promise.all([
     meetingStudents(m.id, m.semesterId, subjectId, studentId), getSubject(subjectId), meetingStudentAssignments(m.id, subjectId, studentId),
+    studentExams(m.semesterId, subjectId, studentId),
   ]);
   if (!s || !sub) notFound();
   const subject = sub.name as string;
+  // the student's % in each exam scored, and their mean (exams can have different maximum points)
+  const pcts = exams.filter((e) => e.score !== null).map((e) => Math.round((e.score! / e.maxScore) * 100));
+  const examAvg = pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : null;
 
   return (
     <>
@@ -62,10 +68,11 @@ async function Student({ params, searchParams }: { params: Promise<Params>; sear
             <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">{s.batch} <StatusBadge status={s.status} /></p>
           </div>
         </div>
-        <dl className="mt-6 grid gap-4 border-t border-border/70 pt-6 sm:grid-cols-3">
+        <dl className="mt-6 grid gap-4 border-t border-border/70 pt-6 sm:grid-cols-2 lg:grid-cols-4">
           <div><dt className="text-sm text-muted-foreground">Attendance</dt><dd className="mt-1"><AttendanceBadge value={s.marks.attendance} /></dd></div>
           <div><dt className="text-sm text-muted-foreground">Assignments and Activities</dt><dd className="mt-1 font-heading text-2xl font-bold tabular-nums">{s.marks.assignments === null ? "–" : `${s.marks.assignments}%`}<span className="text-sm font-medium text-muted-foreground"> earned</span></dd></div>
           <div><dt className="text-sm text-muted-foreground">Participation</dt><dd className="mt-1 font-heading text-2xl font-bold tabular-nums">{s.marks.participation ?? "–"}<span className="text-sm font-medium text-muted-foreground"> / 100</span></dd></div>
+          <div><dt className="text-sm text-muted-foreground">Midterm &amp; final exam</dt><dd className="mt-1 font-heading text-2xl font-bold tabular-nums">{examAvg === null ? "–" : `${examAvg}%`}<span className="text-sm font-medium text-muted-foreground"> average</span></dd></div>
         </dl>
       </section>
 
@@ -102,6 +109,38 @@ async function Student({ params, searchParams }: { params: Promise<Params>; sear
           {s.marks.participation ?? "–"}<span className="text-base font-medium text-muted-foreground"> / 100</span>
         </p>
         <div className="mt-3"><Comment text={s.marks.participationComment ?? null} /></div>
+      </section>
+
+      <section aria-labelledby="exams" className={panel}>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2 id="exams" className="font-heading text-xl font-bold">Midterm &amp; final exam</h2>
+            <p className="text-sm text-muted-foreground">For the whole semester, not only this week.</p>
+          </div>
+          <Link href={`/teacher/gradings/exams/${m.semesterId}/${subjectId}`} className={link}>Open the exams</Link>
+        </div>
+        {exams.length === 0 ? (
+          <p className="mt-3 text-sm text-muted-foreground">No exams registered for {subject} in {periodLabel(m.period)} yet.</p>
+        ) : (
+          <>
+            <p className="mt-3 font-heading text-3xl font-bold tabular-nums">
+              {examAvg === null ? "–" : `${examAvg}%`}<span className="text-base font-medium text-muted-foreground"> average</span>
+            </p>
+            <ul className="mt-2 flex flex-col divide-y divide-border/70">
+              {exams.map((e) => (
+                <li key={e.id} className="flex flex-col gap-2 py-3">
+                  <div className="flex items-baseline justify-between gap-4">
+                    <span className="font-medium">{examKindLabel(e.kind)} exam <span className="text-sm font-normal text-muted-foreground">· {formatDate(e.heldOn)}</span></span>
+                    <span className="tabular-nums">
+                      {e.score === null ? <span className="text-sm text-muted-foreground">Not scored</span> : <><span className="font-medium">{e.score}</span><span className="text-sm text-muted-foreground"> / {e.maxScore} ({Math.round((e.score / e.maxScore) * 100)}%)</span></>}
+                    </span>
+                  </div>
+                  <Comment text={e.comment} />
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </section>
     </>
   );
