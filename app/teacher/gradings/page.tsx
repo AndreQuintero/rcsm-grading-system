@@ -1,19 +1,20 @@
-import { ChevronRight, ClipboardCheck, NotebookPen } from "lucide-react";
+import { ChevronRight, ClipboardCheck, FileText, NotebookPen } from "lucide-react";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { cn } from "@/lib/utils";
 
-// Static: the proxy already requires the teacher role on /teacher, and both targets check it again.
+// Static: the proxy already requires the teacher role on /teacher, and every target check it again.
 const OPTIONS = [
   { href: "/teacher/gradings/final", title: "Final gradings", text: "The 4 grades and the total of each student, per subject.", icon: ClipboardCheck, dark: true },
   { href: "/teacher/gradings/class-work", title: "Class work", text: "Grade the class work of your subjects.", icon: NotebookPen, dark: false },
+  { href: "/teacher/gradings/exams", title: "Midterm & final exam", text: "Score each subject's midterm and final exam.", icon: FileText, dark: false },
 ];
 
 export default function Page() {
   return (
     <main>
       <PageHeader title="Gradings" description="Choose what to grade." />
-      <ul className="grid gap-4 sm:grid-cols-2">
+      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {OPTIONS.map(({ href, title, text, icon: Icon, dark }) => (
           <li key={href}>
             <Link
