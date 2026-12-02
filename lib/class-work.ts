@@ -137,3 +137,40 @@ export async function meetingStudentAssignments(meetingId: number, subjectId: nu
     score: (r.score ?? null) as number | null, comment: (r.comment ?? null) as string | null,
   }));
 }
+
+export type MeetingPending = {
+  meetingId: number; meeting: string; heldOn: string; subjectId: number; subject: string;
+  students: number; attendance: number; participation: number; assignments: number;
+};
+
+// The teacher's weekly meetings of a semester (newest first), per subject they teach there, with how many of the
+// subject's graded students still miss something: attendance, participation, or a score in one of that meeting's
+// assignments of the subject (a week without assignments has nothing missing there). Rows with nothing missing are left out.
+export async function meetingPending(teacherId: number, semesterId: number): Promise<MeetingPending[]> {
+  const rows = await sql.query(
+    `SELECT m.id, m.name, m.held_on::text AS held_on, s.id AS subject_id, s.name AS subject,
+       count(*) FILTER (WHERE mk.attendance IS NULL OR mk.participation IS NULL OR x.unscored)::int AS students,
+       count(*) FILTER (WHERE mk.attendance IS NULL)::int AS attendance,
+       count(*) FILTER (WHERE mk.participation IS NULL)::int AS participation,
+       count(*) FILTER (WHERE x.unscored)::int AS assignments
+     FROM class_meetings m
+     JOIN academic_semester_teacher_subjects ts ON ts.academic_semester_id = m.academic_semester_id AND ts.teacher_id = m.teacher_id
+     JOIN subjects s ON s.id = ts.subject_id
+     CROSS JOIN LATERAL (${gradedStudents("m.academic_semester_id", "ts.subject_id")}) g
+     LEFT JOIN class_meeting_marks mk ON mk.meeting_id = m.id AND mk.subject_id = s.id AND mk.student_id = g.id
+     CROSS JOIN LATERAL (SELECT EXISTS (
+       SELECT 1 FROM assignments a WHERE a.meeting_id = m.id AND a.subject_id = s.id
+         AND NOT EXISTS (SELECT 1 FROM assignment_scores sc WHERE sc.assignment_id = a.id AND sc.student_id = g.id AND sc.score IS NOT NULL)
+     ) AS unscored) x
+     WHERE m.teacher_id = $1 AND m.academic_semester_id = $2
+     GROUP BY m.id, s.id
+     HAVING count(*) FILTER (WHERE mk.attendance IS NULL OR mk.participation IS NULL OR x.unscored) > 0
+     ORDER BY m.held_on DESC, m.id DESC, s.name`,
+    [teacherId, semesterId],
+  );
+  return rows.map((r) => ({
+    meetingId: r.id as number, meeting: r.name as string, heldOn: r.held_on as string, subjectId: r.subject_id as number,
+    subject: r.subject as string, students: r.students as number, attendance: r.attendance as number,
+    participation: r.participation as number, assignments: r.assignments as number,
+  }));
+}

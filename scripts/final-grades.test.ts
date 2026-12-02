@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { sql } from "../lib/db";
 import { deleteAssignment, saveAssignment } from "../lib/assignment";
-import { deleteMeeting, insertMeeting, saveAttendance, saveParticipation } from "../lib/class-work";
+import { deleteMeeting, insertMeeting, meetingPending, saveAttendance, saveParticipation } from "../lib/class-work";
 import { deleteExam, saveExam } from "../lib/exam";
 import { syncGrades } from "../lib/final-grades";
 import { saveGrades, studentGrading } from "../lib/grading";
@@ -66,6 +66,15 @@ const none = new Map<number, string | null>();
     assert.equal((await grades(s2.id)).assignments, null, "not scored in any assignment");
     await saveAssignment(sem.id, subj.id, a3, null, input(w2, 10, { [s1.id]: 10, [s2.id]: 10 }), listed);
     assert.deepEqual([(await grades(s1.id)).assignments, (await grades(s2.id)).assignments], [20.83, 25], "W1 66.7%, W2 100% → 83.33…% → 20.833… → 20.83 (cut, not rounded)");
+
+    // teacher home "pending work": per own weekly meeting and subject, students missing attendance, participation or a
+    // score in one of that week's assignments (a week without assignments has none missing); complete rows left out
+    const pend = async (t: number) => (await meetingPending(t, sem.id)).map((p) => [p.meeting, p.subject, p.students, p.attendance, p.participation, p.assignments]);
+    assert.deepEqual(await pend(ada.id), [
+      ["W3", "FgTest Music", 2, 2, 2, 0], ["W3", "FgTest Worship", 2, 1, 2, 0],
+      ["W1", "FgTest Music", 2, 2, 2, 0], ["W1", "FgTest Worship", 1, 0, 0, 1],
+    ], "excused counts as taken; W3 has no assignments, so none are missing there");
+    assert.deepEqual(await pend(bob.id), [["W2", "FgTest Worship", 1, 0, 1, 0]], "only Bob's own meeting and subject");
 
     // exams: the mean of the % of the midterm and the final
     const exam = (kind: "midterm" | "final", maxScore: number, sc: Record<number, number | null>) =>
