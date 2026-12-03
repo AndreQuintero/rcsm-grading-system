@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { periodLabel } from "@/lib/academic-semester";
 import { requireRole } from "@/lib/auth/session";
 import { batchPeriod } from "@/lib/batch";
-import { periodKey, semesterChoices } from "@/lib/dashboard";
+import { periodKey, pickDefault, semesterChoices } from "@/lib/dashboard";
 import { todayIso } from "@/lib/dates";
 import { GRADE_MAX, GRADE_TYPES } from "@/lib/grading-shared";
 import { rankingBatches, rankings } from "@/lib/rankings";
@@ -32,13 +32,14 @@ export default function Page({ searchParams }: { searchParams: Promise<SearchPar
   );
 }
 
-// Admin only. Two views: "By semester" (default; ?semester=<id> = that semester's grades only, else all semesters) and
+// Admin only. Two views: "By semester" (default; ?semester=<id> = that semester's grades only, default the current or latest semester, ?semester=all = every semester) and
 // "By batch" (?view=batch&batch=<id>&batch=<id>…: the chosen batches, each student with every grade they have).
 async function Rankings({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await requireRole("admin");
   const [sp, choices, batchOptions] = await Promise.all([searchParams, semesterChoices(), rankingBatches()]);
   const byBatch = sp.view === "batch";
-  const selected = byBatch ? null : (choices.find((c) => String(c.id) === sp.semester) ?? null);
+  // ?semester=all = every semester; no or unknown id = the semester running today, else the latest started (pickDefault)
+  const selected = byBatch || sp.semester === "all" ? null : (choices.find((c) => String(c.id) === sp.semester) ?? pickDefault(choices));
   const picked = byBatch ? [...new Set([sp.batch ?? []].flat().map(Number))].filter((id) => batchOptions.some((b) => b.id === id)) : [];
   const waiting = byBatch && picked.length === 0; // "By batch" before any batch is picked
   const { batches, best, students } = waiting

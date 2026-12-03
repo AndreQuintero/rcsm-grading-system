@@ -69,8 +69,8 @@ app/
                         graded count, and the SemesterSelect pill with pathTemplate over the student's semesters, always shown; StudentHero, GradeAverages, one card per subject with grades + its teachers +
                         comment, ScoreBars + ScoreGauge, no-grades state)
   rankings/             admin "Rankings" (menu item after Student records). Two views (pill tabs): "By semester" (default;
-                        SemesterSelect with "All semesters" + each semester, ?semester=<id> = **that semester's grades only**, not
-                        cumulative) and "By batch" (?view=batch&batch=<id>…: GET form with SubjectMultiSelect over every batch, any number;
+                        SemesterSelect with "All semesters" (?semester=all) + each semester, ?semester=<id> = **that semester's grades only**, not
+                        cumulative; default = the current or latest started semester, pickDefault) and "By batch" (?view=batch&batch=<id>…: GET form with SubjectMultiSelect over every batch, any number;
                         the picked batches with **every grade they have, whatever the semester**; none picked → "Pick the batches to rank"
                         state, calendar-booking Lottie). Hero (data-analysis Lottie) + 3 stats; one panel per batch (newest first, "No batch"
                         last) with a RankingList (dense places), then "Best students" charts (RankingBars: place, avatar, name + batch, bar;
