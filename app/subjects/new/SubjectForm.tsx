@@ -85,7 +85,7 @@ export function SubjectForm({ subjectId, initialName = "", initialCredit = null 
                   max={CREDIT_MAX}
                   step={1}
                   aria-label={`Subject ${i + 1} credit in hours (optional)`}
-                  placeholder="Hours (optional)"
+                  placeholder="ex: 20"
                   className="w-36 max-sm:flex-1"
                   value={row.credit}
                   onChange={(e) => editRow(row.id, { credit: e.target.value })}
