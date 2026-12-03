@@ -39,8 +39,9 @@ async function Rankings({ searchParams }: { searchParams: Promise<SearchParams> 
   const { batches, best, students } = await rankings(selected?.id ?? null);
   const nowKey = periodKey(batchPeriod(todayIso()));
   const period = selected ? periodLabel(selected) : "All semesters";
-  // the record shown for a student: the same semester, or every semester combined
-  const record = (id: number) => `/student-records/${id}/${selected?.id ?? "all"}`;
+  // scores span several semesters, so a student opens their all-semesters record
+  const record = (id: number) => `/student-records/${id}/all`;
+  const scope = selected ? `Every grade up to ${period}` : "Every grade, all semesters";
   const top = best.overall[0];
 
   const stats: { label: string; value: string; icon: LucideIcon; tint: string }[] = [
@@ -57,7 +58,8 @@ async function Rankings({ searchParams }: { searchParams: Promise<SearchParams> 
             <h1 id="rankings" className="font-heading text-2xl font-bold sm:text-3xl">Rankings</h1>
             <p className="mt-1 max-w-xl text-sm text-muted-foreground">
               Students ranked by their final grades, batch by batch: the average of their subject totals (out of 100).
-              Inactive students are left out. Select a student to open their record.
+              Pick a semester to see the batches in it, scored with every grade up to that semester. Inactive students
+              are left out. Select a student to open their record.
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <SemesterSelect
@@ -90,7 +92,7 @@ async function Rankings({ searchParams }: { searchParams: Promise<SearchParams> 
           <LottiePlayer name="get-things-done" className="aspect-[1100/1000] w-56" />
           <h2 id="no-rankings" className="mt-2 font-heading text-2xl font-bold">No rankings yet</h2>
           <p className="mt-2 max-w-md text-muted-foreground">
-            {selected ? `No student has a final grade in ${period} yet.` : "No student has a final grade yet."} Rankings show up as
+            {selected ? `No student of a batch in ${period} has a final grade up to that semester.` : "No student has a final grade yet."} Rankings show up as
             teachers grade their students{selected ? "; try All semesters or another semester." : "."}
           </p>
           <Button asChild size="lg" className="mt-6">
@@ -99,12 +101,51 @@ async function Rankings({ searchParams }: { searchParams: Promise<SearchParams> 
         </section>
       ) : (
         <>
+          {batches.map((b) => (
+            <section key={b.id ?? "none"} aria-labelledby={`batch-${b.id ?? "none"}`} className={cn(panel, "p-6 sm:p-8")}>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <LottiePlayer name="employee-content" className="-my-3 -ml-2 size-16 shrink-0" />
+                  <div>
+                    <h2 id={`batch-${b.id ?? "none"}`} className="font-heading text-xl font-bold">{b.label}</h2>
+                    <p className="text-sm text-muted-foreground">{scope}</p>
+                  </div>
+                </div>
+                <ul className="flex flex-wrap gap-2 text-xs font-medium">
+                  <li className="rounded-full bg-muted px-3 py-1">{plural(b.students.length, "student")} ranked</li>
+                  <li className="rounded-full bg-primary/12 px-3 py-1 text-primary">
+                    Average {one(Math.trunc((b.students.reduce((n, s) => n + s.score, 0) / b.students.length) * 100) / 100)} / 100
+                  </li>
+                </ul>
+              </div>
+              <RankingList
+                rows={b.students.map((s) => ({
+                  id: s.id, name: s.name, place: s.place, photo: s.hasPhoto ? `/students/${s.id}/photo` : null, href: record(s.id),
+                  detail: (
+                    <>
+                      {plural(s.subjects, "subject")} graded · {plural(s.semesters, "semester")}
+                      <span className="max-lg:hidden">
+                        {" · "}{GRADE_TYPES.map((t) => `${t.short} ${s.types[t.key] === null ? "–" : one(s.types[t.key]!)}`).join(" · ")}
+                      </span>
+                    </>
+                  ),
+                  value: (
+                    <>
+                      <span className="font-heading text-xl font-bold tabular-nums">{one(s.score)}</span>
+                      <span className="hidden text-sm text-muted-foreground sm:inline"> / 100</span>
+                    </>
+                  ),
+                }))}
+              />
+            </section>
+          ))}
+
           <section aria-labelledby="best" className={cn(panel, "p-6 sm:p-8")}>
             <div className="mb-6 flex items-center gap-3">
               <LottiePlayer name="business-plan" className="-my-4 -ml-2 size-20 shrink-0" />
               <div>
                 <h2 id="best" className="font-heading text-xl font-bold">Best students</h2>
-                <p className="text-sm text-muted-foreground">{period}, every batch together: the top 5 overall and in each final grade.</p>
+                <p className="text-sm text-muted-foreground">{scope}, every batch together: the top 5 overall and in each final grade.</p>
               </div>
             </div>
             <div className="flex flex-col gap-6">
@@ -124,45 +165,6 @@ async function Rankings({ searchParams }: { searchParams: Promise<SearchParams> 
               </div>
             </div>
           </section>
-
-          {batches.map((b) => (
-            <section key={b.id ?? "none"} aria-labelledby={`batch-${b.id ?? "none"}`} className={cn(panel, "p-6 sm:p-8")}>
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <LottiePlayer name="employee-content" className="-my-3 -ml-2 size-16 shrink-0" />
-                  <div>
-                    <h2 id={`batch-${b.id ?? "none"}`} className="font-heading text-xl font-bold">{b.label}</h2>
-                    <p className="text-sm text-muted-foreground">{period}</p>
-                  </div>
-                </div>
-                <ul className="flex flex-wrap gap-2 text-xs font-medium">
-                  <li className="rounded-full bg-muted px-3 py-1">{plural(b.students.length, "student")} ranked</li>
-                  <li className="rounded-full bg-primary/12 px-3 py-1 text-primary">
-                    Average {one(Math.trunc((b.students.reduce((n, s) => n + s.score, 0) / b.students.length) * 100) / 100)} / 100
-                  </li>
-                </ul>
-              </div>
-              <RankingList
-                rows={b.students.map((s) => ({
-                  id: s.id, name: s.name, place: s.place, photo: s.hasPhoto ? `/students/${s.id}/photo` : null, href: record(s.id),
-                  detail: (
-                    <>
-                      {plural(s.subjects, "subject")} graded{!selected && ` · ${plural(s.semesters, "semester")}`}
-                      <span className="max-lg:hidden">
-                        {" · "}{GRADE_TYPES.map((t) => `${t.short} ${s.types[t.key] === null ? "–" : one(s.types[t.key]!)}`).join(" · ")}
-                      </span>
-                    </>
-                  ),
-                  value: (
-                    <>
-                      <span className="font-heading text-xl font-bold tabular-nums">{one(s.score)}</span>
-                      <span className="hidden text-sm text-muted-foreground sm:inline"> / 100</span>
-                    </>
-                  ),
-                }))}
-              />
-            </section>
-          ))}
         </>
       )}
     </main>

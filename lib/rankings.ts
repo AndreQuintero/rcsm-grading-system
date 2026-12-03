@@ -10,8 +10,9 @@ export type RankingStudent = {
   batchId: number | null; batch: string | null;
 };
 
-// The admin rankings, by the final grades: every student who is not inactive and has ≥ 1 final grade, in one
-// semester (semesterId) or across all of them (null). Score = the average of their subject totals, like the
+// The admin rankings, by the final grades: every student who is not inactive and has ≥ 1 final grade. All semesters
+// (null): every grade. A semester: the students of the batches in that semester, with every grade up to and including
+// it (earlier semesters count too, later ones don't), so the score is their standing at that point. Score = the average of their subject totals, like the
 // dashboard's "Top students" (2 decimals cut off). Grouped by the student's batch (newest first, "No batch" last),
 // each group ranked with dense places; `best` holds the top 5 overall and per grade type for the charts.
 export async function rankings(semesterId: number | null) {
@@ -22,9 +23,13 @@ export async function rankings(semesterId: number | null) {
        trunc(avg(coalesce(g.attendance, 0) + coalesce(g.assignments, 0) + coalesce(g.participation, 0) + coalesce(g.exams, 0)), 2)::float AS score,
        ${GRADE_TYPES.map((t) => `trunc(avg(g.${t.key}), 2)::float AS ${t.key}`).join(", ")}
      FROM grades g
+     JOIN academic_semesters a ON a.id = g.academic_semester_id
      JOIN students st ON st.id = g.student_id AND st.status <> 'inactive'
      LEFT JOIN batches b ON b.id = st.batch_id
-     WHERE ($1::int IS NULL OR g.academic_semester_id = $1)
+     WHERE ($1::int IS NULL OR (
+         st.batch_id IN (SELECT batch_id FROM academic_semester_batches WHERE academic_semester_id = $1)
+         -- period order as periodKey: the 2nd semester (Jan–May) comes before the 1st (Jun–Dec) of the same year
+         AND a.year * 2 + (a.semester = 1)::int <= (SELECT year * 2 + (semester = 1)::int FROM academic_semesters WHERE id = $1)))
        AND num_nonnulls(g.attendance, g.assignments, g.participation, g.exams) > 0
      GROUP BY st.id, b.id
      ORDER BY b.year DESC NULLS LAST, b.semester DESC, b.number DESC`,
