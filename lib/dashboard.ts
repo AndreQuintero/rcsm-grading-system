@@ -94,7 +94,7 @@ export async function semesterRanking(id: number, size = 5) {
   const rows = await sql`
     SELECT st.id, concat_ws(' ', st.first_name, st.middle_name, st.last_name) AS name, st.photo IS NOT NULL AS has_photo,
       b.number, b.year, b.semester, count(*)::int AS subjects,
-      round(avg(coalesce(g.attendance, 0) + coalesce(g.assignments, 0) + coalesce(g.participation, 0) + coalesce(g.exams, 0)), 1)::float AS score
+      trunc(avg(coalesce(g.attendance, 0) + coalesce(g.assignments, 0) + coalesce(g.participation, 0) + coalesce(g.exams, 0)), 2)::float AS score
     FROM grades g
     JOIN students st ON st.id = g.student_id AND st.status <> 'inactive'
     LEFT JOIN batches b ON b.id = st.batch_id

@@ -1,4 +1,5 @@
 import { sql } from "@/lib/db";
+import { syncGrades, syncMeetingGrades } from "@/lib/final-grades";
 import { batchLabel } from "@/lib/batch";
 import { gradedStudents } from "@/lib/grading";
 import { CLASS_WORK_PAGE_SIZE, type Attendance, type Marks, type MeetingInput, type Participation } from "@/lib/class-work-shared";
@@ -50,7 +51,9 @@ export async function updateMeeting(teacherId: number, id: number, m: MeetingInp
 
 // Its marks are removed too (cascade).
 export async function deleteMeeting(teacherId: number, id: number): Promise<boolean> {
-  return (await sql`DELETE FROM class_meetings WHERE id = ${id} AND teacher_id = ${teacherId} RETURNING id`).length > 0;
+  const [m] = await sql`DELETE FROM class_meetings WHERE id = ${id} AND teacher_id = ${teacherId} RETURNING academic_semester_id`;
+  if (m) await syncGrades(m.academic_semester_id as number);
+  return Boolean(m);
 }
 
 export type MeetingStudent = { id: number; name: string; status: string; hasPhoto: boolean; batch: string; marks: Marks };
@@ -105,6 +108,7 @@ export async function saveAttendance(meetingId: number, subjectId: number, allow
     sql`UPDATE class_meeting_marks SET attendance = NULL, updated_at = now()
         WHERE meeting_id = ${meetingId} AND subject_id = ${subjectId} AND student_id = ANY(${blanks}::int[]) AND attendance IS NOT NULL`,
   ]);
+  await syncMeetingGrades(meetingId, subjectId);
 }
 
 // Saves participation scores and comments of one meeting + subject for the students in `allowed`; a student sent
@@ -118,6 +122,7 @@ export async function saveParticipation(meetingId: number, subjectId: number, al
     SELECT ${meetingId}, ${subjectId}, x.id, x.score, x.note FROM unnest(${ids}::int[], ${scores}::int[], ${comments}::text[]) AS x(id, score, note)
     ON CONFLICT (meeting_id, subject_id, student_id)
     DO UPDATE SET participation = EXCLUDED.participation, participation_comment = EXCLUDED.participation_comment, updated_at = now()`;
+  await syncMeetingGrades(meetingId, subjectId);
 }
 
 // One student's assignments of this meeting + subject with their score (null = not scored) and comment.
@@ -130,5 +135,42 @@ export async function meetingStudentAssignments(meetingId: number, subjectId: nu
   return rows.map((r) => ({
     id: r.id as number, name: r.name as string, maxScore: r.max_score as number,
     score: (r.score ?? null) as number | null, comment: (r.comment ?? null) as string | null,
+  }));
+}
+
+export type MeetingPending = {
+  meetingId: number; meeting: string; heldOn: string; subjectId: number; subject: string;
+  students: number; attendance: number; participation: number; assignments: number;
+};
+
+// The teacher's weekly meetings of a semester (newest first), per subject they teach there, with how many of the
+// subject's graded students still miss something: attendance, participation, or a score in one of that meeting's
+// assignments of the subject (a week without assignments has nothing missing there). Rows with nothing missing are left out.
+export async function meetingPending(teacherId: number, semesterId: number): Promise<MeetingPending[]> {
+  const rows = await sql.query(
+    `SELECT m.id, m.name, m.held_on::text AS held_on, s.id AS subject_id, s.name AS subject,
+       count(*) FILTER (WHERE mk.attendance IS NULL OR mk.participation IS NULL OR x.unscored)::int AS students,
+       count(*) FILTER (WHERE mk.attendance IS NULL)::int AS attendance,
+       count(*) FILTER (WHERE mk.participation IS NULL)::int AS participation,
+       count(*) FILTER (WHERE x.unscored)::int AS assignments
+     FROM class_meetings m
+     JOIN academic_semester_teacher_subjects ts ON ts.academic_semester_id = m.academic_semester_id AND ts.teacher_id = m.teacher_id
+     JOIN subjects s ON s.id = ts.subject_id
+     CROSS JOIN LATERAL (${gradedStudents("m.academic_semester_id", "ts.subject_id")}) g
+     LEFT JOIN class_meeting_marks mk ON mk.meeting_id = m.id AND mk.subject_id = s.id AND mk.student_id = g.id
+     CROSS JOIN LATERAL (SELECT EXISTS (
+       SELECT 1 FROM assignments a WHERE a.meeting_id = m.id AND a.subject_id = s.id
+         AND NOT EXISTS (SELECT 1 FROM assignment_scores sc WHERE sc.assignment_id = a.id AND sc.student_id = g.id AND sc.score IS NOT NULL)
+     ) AS unscored) x
+     WHERE m.teacher_id = $1 AND m.academic_semester_id = $2
+     GROUP BY m.id, s.id
+     HAVING count(*) FILTER (WHERE mk.attendance IS NULL OR mk.participation IS NULL OR x.unscored) > 0
+     ORDER BY m.held_on DESC, m.id DESC, s.name`,
+    [teacherId, semesterId],
+  );
+  return rows.map((r) => ({
+    meetingId: r.id as number, meeting: r.name as string, heldOn: r.held_on as string, subjectId: r.subject_id as number,
+    subject: r.subject as string, students: r.students as number, attendance: r.attendance as number,
+    participation: r.participation as number, assignments: r.assignments as number,
   }));
 }

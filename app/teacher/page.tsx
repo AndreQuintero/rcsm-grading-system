@@ -1,13 +1,15 @@
-import { BookOpen, CheckCircle2, ChevronRight, ClipboardCheck, Layers, Users } from "lucide-react";
+import { BookOpen, CalendarDays, CheckCircle2, ChevronRight, ClipboardCheck, Layers, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Avatar } from "@/app/_dashboard/Avatar";
 import { SemesterSelect } from "@/app/_dashboard/SemesterSelect";
 import { LottiePlayer } from "@/components/lottie-player";
+import { Pager } from "@/components/pager";
 import { Skeleton } from "@/components/ui/skeleton";
 import { periodLabel } from "@/lib/academic-semester";
 import { batchPeriod } from "@/lib/batch";
+import { meetingPending } from "@/lib/class-work";
 import { periodKey, pickDefault } from "@/lib/dashboard";
 import { formatDate, todayIso } from "@/lib/dates";
 import { requireTeacher, subjectGrading, teacherSemesters, teacherSubjects } from "@/lib/grading";
@@ -15,7 +17,8 @@ import { ATTENTION_MAX_PCT, GRADE_TYPES, homeSummary } from "@/lib/grading-share
 import { cn } from "@/lib/utils";
 import { ScoreBars } from "@/components/records/ScoreBars";
 
-type SearchParams = { semester?: string };
+type SearchParams = { semester?: string; pending?: string };
+const PENDING_PAGE_SIZE = 4;
 const panel = "rounded-[1.75rem] border border-border/70 bg-card";
 const link = "font-medium text-primary underline-offset-4 hover:underline";
 
@@ -52,7 +55,7 @@ async function Home({ searchParams }: { searchParams: Promise<SearchParams> }) {
       </main>
     );
 
-  const subjects = await teacherSubjects(selected.id, teacherId);
+  const [subjects, weekly] = await Promise.all([teacherSubjects(selected.id, teacherId), meetingPending(teacherId, selected.id)]);
   const pages = await Promise.all(subjects.map((s) => subjectGrading(selected.id, s.id)));
   const summary = homeSummary(subjects.map((s, i) => ({ subjectId: s.id, subject: s.name, students: pages[i]?.students ?? [] })));
   const batches = new Set(pages.flatMap((p) => p?.batches.filter((b) => b.bound).map((b) => b.id) ?? [])).size;
@@ -63,6 +66,33 @@ async function Home({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const nowKey = periodKey(batchPeriod(todayIso()));
   const unbound = subjects.filter((s) => s.batches === 0);
   const base = `/teacher/gradings/${selected.id}`;
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  // pending work, 4 per page (?pending=): subjects without a batch, then weekly meetings (newest first), then final grades
+  const pending: { key: string; icon: LucideIcon; tint: string; href: string; title: string; detail: string }[] = [
+    ...unbound.map((s) => ({
+      key: `b-${s.id}`, icon: Layers, tint: "text-primary", href: `${base}/${s.id}`,
+      title: `${s.name} has no batch yet`, detail: "Its students show up once an admin assigns a batch to it.",
+    })),
+    ...weekly.map((w) => ({
+      key: `w-${w.meetingId}-${w.subjectId}`, icon: CalendarDays, tint: "text-success",
+      href: `/teacher/gradings/class-work/${w.meetingId}?subject=${w.subjectId}`,
+      title: `${plural(w.students, "student")} in ${w.subject} ${w.students === 1 ? "is" : "are"} missing grades in ${w.meeting}`,
+      detail: [
+        formatDate(w.heldOn),
+        w.attendance && `${w.attendance} without attendance`,
+        w.participation && `${w.participation} without participation`,
+        w.assignments && `${w.assignments} without an assignment score`,
+      ].filter(Boolean).join(" · "),
+    })),
+    ...summary.missing.map((m) => ({
+      key: `m-${m.subjectId}`, icon: ClipboardCheck, tint: "text-amber-700", href: `${base}/${m.subjectId}`,
+      title: `${plural(m.students, "student")} in ${m.subject} ${m.students === 1 ? "is" : "are"} missing final grades`,
+      detail: GRADE_TYPES.filter((t) => m.byType[t.key]).map((t) => `${m.byType[t.key]} without ${t.label.toLowerCase()}`).join(", "),
+    })),
+  ];
+  const pendingPages = Math.max(1, Math.ceil(pending.length / PENDING_PAGE_SIZE));
+  const pendingPage = Math.min(pendingPages, Math.max(1, parseInt(sp.pending ?? "1", 10) || 1));
+  const pendingHref = (n: number) => `/teacher?semester=${selected.id}${n > 1 ? `&pending=${n}` : ""}#pending`;
   const stats: { label: string; value: string; note?: string; icon: LucideIcon; tint: string }[] = [
     { label: "Subjects", value: String(subjects.length), icon: BookOpen, tint: "bg-primary/10 text-primary" },
     { label: "Batches assigned", value: String(batches), icon: Layers, tint: "bg-amber-500/12 text-amber-700" },
@@ -132,37 +162,27 @@ async function Home({ searchParams }: { searchParams: Promise<SearchParams> }) {
 
         <section aria-labelledby="pending" className={cn(panel, "p-6 sm:p-8")}>
           <h2 id="pending" className="font-heading text-xl font-bold">Pending work</h2>
-          {unbound.length + summary.missing.length === 0 ? (
+          {pending.length === 0 ? (
             <p className="mt-5 flex items-center gap-3 rounded-2xl bg-success/10 p-4 font-medium text-success">
               <CheckCircle2 className="size-5 shrink-0" aria-hidden="true" />
-              All caught up. Every student has all 4 grades.
+              All caught up. Every student has all their weekly marks and final grades.
             </p>
           ) : (
-            <ul className="mt-4 flex flex-col gap-3">
-              {unbound.map((s) => (
-                <li key={`b-${s.id}`} className="flex items-start gap-3 rounded-2xl bg-muted/50 p-4">
-                  <Layers className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
-                  <span className="text-sm">
-                    <Link href={`${base}/${s.id}`} className={link}>{s.name} has no batch yet</Link>
-                    <span className="block text-muted-foreground">Its students show up once an admin assigns a batch to it.</span>
-                  </span>
-                </li>
-              ))}
-              {summary.missing.map((m) => {
-                const parts = GRADE_TYPES.filter((t) => m.byType[t.key]).map((t) => `${m.byType[t.key]} without ${t.label.toLowerCase()}`);
-                return (
-                  <li key={`m-${m.subjectId}`} className="flex items-start gap-3 rounded-2xl bg-muted/50 p-4">
-                    <ClipboardCheck className="mt-0.5 size-5 shrink-0 text-amber-700" aria-hidden="true" />
+            <>
+              <p className="mt-1 text-sm text-muted-foreground">{plural(pending.length, "item")} to look at.</p>
+              <ul className="mt-4 flex flex-col gap-3">
+                {pending.slice((pendingPage - 1) * PENDING_PAGE_SIZE, pendingPage * PENDING_PAGE_SIZE).map((x) => (
+                  <li key={x.key} className="flex items-start gap-3 rounded-2xl bg-muted/50 p-4">
+                    <x.icon className={cn("mt-0.5 size-5 shrink-0", x.tint)} aria-hidden="true" />
                     <span className="text-sm">
-                      <Link href={`${base}/${m.subjectId}`} className={link}>
-                        {m.students} student{m.students === 1 ? "" : "s"} in {m.subject} {m.students === 1 ? "is" : "are"} missing grades
-                      </Link>
-                      <span className="block text-muted-foreground">{parts.join(", ")}</span>
+                      <Link href={x.href} className={link}>{x.title}</Link>
+                      <span className="block text-muted-foreground">{x.detail}</span>
                     </span>
                   </li>
-                );
-              })}
-            </ul>
+                ))}
+              </ul>
+              {pendingPages > 1 && <Pager page={pendingPage} pages={pendingPages} href={pendingHref} />}
+            </>
           )}
         </section>
       </div>

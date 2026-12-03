@@ -15,7 +15,7 @@ type Params = { semesterId: string; subjectId: string; studentId: string };
 
 export default function Page({ params }: { params: Promise<Params> }) {
   return (
-    <Suspense fallback={<main className="mx-auto max-w-4xl"><HeaderSkeleton /><FormSkeleton fields={["Midterm exam", "Participation", "Presence", "Final exam"]} /></main>}>
+    <Suspense fallback={<main className="mx-auto max-w-4xl"><HeaderSkeleton /><FormSkeleton fields={["Attendance", "Assignments and Activities", "Participation", "Midterm & Final Exam"]} /></main>}>
       <Student params={params} />
     </Suspense>
   );
@@ -28,12 +28,13 @@ async function Student({ params }: { params: Promise<Params> }) {
   if (![semesterId, subjectId, studentId].every(Number.isInteger) || !(await teaches(semesterId, subjectId, teacherId))) notFound();
   const [s, subject] = await Promise.all([studentGrading(semesterId, subjectId, studentId), subjectGrading(semesterId, subjectId)]);
   if (!s || !subject) notFound();
-  const saved = s.updated ? `Last saved by ${s.updatedBy ?? "a former user"} on ${formatDate(s.updated)} UTC` : null;
+  // rows the grade sync creates have no author: only a teacher's save sets one
+  const saved = s.updated && s.updatedBy ? `Last saved by ${s.updatedBy} on ${formatDate(s.updated)} UTC` : null;
 
   return (
     <main className="mx-auto max-w-4xl">
       <PageHeader
-        title={`${subject.subject} grades`}
+        title={`${subject.subject} final grades`}
         description={periodLabel(subject.period)}
         action={<BackLink href={`/teacher/gradings/${semesterId}/${subjectId}`} label={`Back to ${subject.subject}`} />}
       />
@@ -54,7 +55,7 @@ async function Student({ params }: { params: Promise<Params> }) {
           </dl>
         </section>
         <section aria-label="Grades" className="rounded-[1.75rem] border border-border/70 bg-card p-6 sm:p-8">
-          <GradeForm semesterId={semesterId} subjectId={subjectId} studentId={s.id} grades={s.grades} comment={s.comment} saved={saved} />
+          <GradeForm semesterId={semesterId} subjectId={subjectId} studentId={s.id} grades={s.grades} averages={s.averages} comment={s.comment} saved={saved} />
         </section>
       </div>
     </main>

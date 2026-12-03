@@ -1,5 +1,6 @@
 "use client";
 
+import { TriangleAlert } from "lucide-react";
 import { useActionState, useState } from "react";
 import { toast } from "sonner";
 import { FieldError } from "@/components/form-message";
@@ -7,15 +8,27 @@ import { useSavedRedirect } from "@/components/use-saved-redirect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { COMMENT_MAX, GRADE_MAX, GRADE_TYPES, gradeTotal, type GradeFormState, type Grades } from "@/lib/grading-shared";
+import { asGrade, COMMENT_MAX, GRADE_MAX, GRADE_TYPES, gradeTotal, type GradeFormState, type GradeKey, type Grades } from "@/lib/grading-shared";
 import { cn } from "@/lib/utils";
 import { saveGradesAction } from "../../../actions";
 
-type Props = { semesterId: number; subjectId: number; studentId: number; grades: Grades; comment: string; saved: string | null };
+type Props = {
+  semesterId: number; subjectId: number; studentId: number;
+  grades: Grades; averages: Grades; comment: string; saved: string | null;
+};
 
-// The 4 grades (blank = not given yet) and a comment. Controlled, so the live total and the inputs
-// survive React's form reset after the action.
-export function GradeForm({ semesterId, subjectId, studentId, grades, comment, saved }: Props) {
+// Where each semester average comes from (lib/final-grades.ts works them out).
+const SOURCE: Record<GradeKey, string> = {
+  attendance: "weekly attendance (present or late out of the weeks taken)",
+  assignments: "the % earned in each weekly meeting's assignments",
+  participation: "the weekly participation scores",
+  exams: "the % earned in the midterm and final exam",
+};
+
+// The 4 final grades start at the semester averages worked out from class work, assignments and exams; the teacher
+// may set a different one (blank = use the average). A grade that differs from its average says so and shows the
+// average. Controlled, so the live total and the inputs survive React's form reset after the action.
+export function GradeForm({ semesterId, subjectId, studentId, grades, averages, comment, saved }: Props) {
   const [v, setV] = useState<Record<string, string>>(() => ({
     ...Object.fromEntries(GRADE_TYPES.map((t) => [t.key, grades[t.key] === null ? "" : String(grades[t.key])])),
     comment,
@@ -29,9 +42,11 @@ export function GradeForm({ semesterId, subjectId, studentId, grades, comment, s
     return r;
   }, {});
   const e = state.errors ?? {};
-  // a value that isn't a whole 0–25 counts as not given in the live total
-  const asGrade = (s: string) => (/^\d+$/.test(s.trim()) && Number(s) <= GRADE_MAX ? Number(s) : null);
-  const { total, given } = gradeTotal(Object.fromEntries(GRADE_TYPES.map((t) => [t.key, asGrade(v[t.key])])));
+  // what each grade will be: the typed value, or the average when left blank (an invalid value counts as not given)
+  const final = Object.fromEntries(
+    GRADE_TYPES.map((t) => [t.key, v[t.key].trim() === "" ? averages[t.key] : asGrade(v[t.key])]),
+  ) as Grades;
+  const { total, given } = gradeTotal(final);
 
   return (
     <form action={action} className="flex flex-col gap-6">
@@ -45,31 +60,64 @@ export function GradeForm({ semesterId, subjectId, studentId, grades, comment, s
         <p className="text-right text-sm text-white/70">{given} of 4 grades given</p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        {GRADE_TYPES.map((t) => (
-          <div key={t.key} className={cn("flex flex-col gap-2 rounded-2xl border bg-card p-4", e[t.key] && "border-destructive/50")}>
-            <Label htmlFor={t.key}>{t.label}</Label>
-            <div className="flex items-baseline gap-2">
-              <Input
-                id={t.key}
-                name={t.key}
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={GRADE_MAX}
-                step={1}
-                placeholder="–"
-                value={v[t.key]}
-                onChange={(ev) => setV((x) => ({ ...x, [t.key]: ev.target.value }))}
-                aria-invalid={Boolean(e[t.key]) || undefined}
-                aria-describedby={`${t.key}-max`}
-                className="h-11 w-24 text-lg font-medium tabular-nums"
-              />
-              <span id={`${t.key}-max`} className="text-sm text-muted-foreground">out of {GRADE_MAX}</span>
-            </div>
-            <FieldError message={e[t.key]} />
-          </div>
-        ))}
+      <div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {GRADE_TYPES.map((t) => {
+            const avg = averages[t.key];
+            const typed = v[t.key].trim() === "" ? null : asGrade(v[t.key]);
+            const differs = typed !== null && typed !== avg;
+            return (
+              <div key={t.key} className={cn("flex flex-col gap-2 rounded-2xl border bg-card p-4", e[t.key] ? "border-destructive/50" : differs && "border-amber-500/60")}>
+                <Label htmlFor={t.key}>{t.label}</Label>
+                <div className="flex items-baseline gap-2">
+                  <Input
+                    id={t.key}
+                    name={t.key}
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    max={GRADE_MAX}
+                    step={0.01}
+                    placeholder={avg === null ? "–" : String(avg)}
+                    value={v[t.key]}
+                    onChange={(ev) => setV((x) => ({ ...x, [t.key]: ev.target.value }))}
+                    aria-invalid={Boolean(e[t.key]) || undefined}
+                    aria-describedby={`${t.key}-note`}
+                    className="h-11 w-28 text-lg font-medium tabular-nums"
+                  />
+                  <span className="text-sm text-muted-foreground">out of {GRADE_MAX}</span>
+                </div>
+                <div id={`${t.key}-note`} aria-live="polite">
+                  {differs ? (
+                    <div className="flex flex-col items-start gap-1.5 rounded-xl bg-amber-500/12 px-3 py-2 text-sm text-amber-800">
+                      <p className="flex gap-2">
+                        <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                        <span>
+                          This final grade is different from the average for the semester:{" "}
+                          {avg === null ? <>there is no average yet.</> : <><strong className="tabular-nums">{avg} / {GRADE_MAX}</strong>.</>}
+                        </span>
+                      </p>
+                      {avg !== null && (
+                        <button type="button" onClick={() => setV((x) => ({ ...x, [t.key]: String(avg) }))} className="font-medium underline underline-offset-4">
+                          Use the average
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      {avg === null ? "No average yet. " : "The semester average. "}From {SOURCE[t.key]}.
+                    </p>
+                  )}
+                </div>
+                <FieldError message={e[t.key]} />
+              </div>
+            );
+          })}
+        </div>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Each grade starts at the student&apos;s semester average (their % of {GRADE_MAX}) and follows it as the class work, assignments
+          and exams change. Type a different value to set your own final grade; leave it empty to use the average again.
+        </p>
       </div>
 
       <div className="flex flex-col gap-2">
@@ -90,7 +138,7 @@ export function GradeForm({ semesterId, subjectId, studentId, grades, comment, s
 
       <FieldError message={e.form} />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">{saved ?? "No grades saved yet."}</p>
+        <p className="text-sm text-muted-foreground">{saved ?? "Not saved by a teacher yet."}</p>
         <Button type="submit" size="lg" disabled={pending}>{pending ? "Saving…" : "Save grades"}</Button>
       </div>
     </form>
