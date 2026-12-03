@@ -68,14 +68,16 @@ app/
                         semesters, picker option "All semesters") (dashboard-style semester row: Calendar booking Lottie, period,
                         graded count, and the SemesterSelect pill with pathTemplate over the student's semesters, always shown; StudentHero, GradeAverages, one card per subject with grades + its teachers +
                         comment, ScoreBars + ScoreGauge, no-grades state)
-  rankings/             admin "Rankings" (menu item after Student records): ?semester=<id> or All semesters (default; SemesterSelect
-                        pill with an "All semesters" choice); hero (data-analysis Lottie) + 3 stats; then one panel per batch (newest
-                        first, "No batch" last) with a RankingList (dense places), then "Best students" charts (RankingBars: place, avatar,
-                        name + batch, bar; top 5 + "n more tied" overall /100 and per grade type /25, every batch together). All semesters
-                        = every grade; a semester = the batches in that semester, scored with **every grade up to and including it**
-                        (periodKey order, later semesters left out; user's request). Score = average of the student's subject totals (as the
-                        dashboard Top students), inactive left out; rows link to /student-records/<id>/all; no grades → get-things-done
-                        empty state (`rankings` in lib/rankings.ts)
+  rankings/             admin "Rankings" (menu item after Student records). Two views (pill tabs): "By semester" (default;
+                        SemesterSelect with "All semesters" + each semester, ?semester=<id> = **that semester's grades only**, not
+                        cumulative) and "By batch" (?view=batch&batch=<id>…: GET form with SubjectMultiSelect over every batch, any number;
+                        the picked batches with **every grade they have, whatever the semester**; none picked → "Pick the batches to rank"
+                        state, calendar-booking Lottie). Hero (data-analysis Lottie) + 3 stats; one panel per batch (newest first, "No batch"
+                        last) with a RankingList (dense places), then "Best students" charts (RankingBars: place, avatar, name + batch, bar;
+                        top 5 + "n more tied" overall /100 and per grade type /25, every batch shown together). Score = average of the
+                        student's subject totals (as the dashboard Top students), inactive left out; rows link to the record of the
+                        semester shown, else /student-records/<id>/all; no grades → get-things-done empty state (lib/rankings.ts:
+                        `rankings({ semesterId } | { batchIds })`, `rankingBatches`)
   users/                 admin view of sign-in accounts (users table): list (username/email/status filters; status = USER_STATUS_SQL, isUserStatus) + [id] details; no register/
                         edit/delete — only Inactivate/Reactivate (ActiveToggle, AlertDialog + toast; not for your own account) and, when the user
                         has passkeys, "Remove biometric devices" (ClearPasskeysButton → clearUserPasskeys; details row "Biometric sign-in")

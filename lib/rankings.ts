@@ -10,12 +10,14 @@ export type RankingStudent = {
   batchId: number | null; batch: string | null;
 };
 
-// The admin rankings, by the final grades: every student who is not inactive and has ≥ 1 final grade. All semesters
-// (null): every grade. A semester: the students of the batches in that semester, with every grade up to and including
-// it (earlier semesters count too, later ones don't), so the score is their standing at that point. Score = the average of their subject totals, like the
+// The admin rankings, by the final grades: every student who is not inactive and has ≥ 1 final grade counted.
+// { semesterId }: that semester's grades only (null = every semester). { batchIds }: the students of those batches,
+// with every grade they have, whatever the semester. Score = the average of their subject totals, like the
 // dashboard's "Top students" (2 decimals cut off). Grouped by the student's batch (newest first, "No batch" last),
 // each group ranked with dense places; `best` holds the top 5 overall and per grade type for the charts.
-export async function rankings(semesterId: number | null) {
+export async function rankings(by: { semesterId: number | null } | { batchIds: number[] }) {
+  const semesterId = "semesterId" in by ? by.semesterId : null;
+  const batchIds = "batchIds" in by ? by.batchIds : null;
   const rows = await sql.query(
     `SELECT st.id, concat_ws(' ', st.first_name, st.middle_name, st.last_name) AS name, st.photo IS NOT NULL AS has_photo,
        b.id AS batch_id, b.number, b.year, b.semester,
@@ -23,17 +25,14 @@ export async function rankings(semesterId: number | null) {
        trunc(avg(coalesce(g.attendance, 0) + coalesce(g.assignments, 0) + coalesce(g.participation, 0) + coalesce(g.exams, 0)), 2)::float AS score,
        ${GRADE_TYPES.map((t) => `trunc(avg(g.${t.key}), 2)::float AS ${t.key}`).join(", ")}
      FROM grades g
-     JOIN academic_semesters a ON a.id = g.academic_semester_id
      JOIN students st ON st.id = g.student_id AND st.status <> 'inactive'
      LEFT JOIN batches b ON b.id = st.batch_id
-     WHERE ($1::int IS NULL OR (
-         st.batch_id IN (SELECT batch_id FROM academic_semester_batches WHERE academic_semester_id = $1)
-         -- period order as periodKey: the 2nd semester (Jan–May) comes before the 1st (Jun–Dec) of the same year
-         AND a.year * 2 + (a.semester = 1)::int <= (SELECT year * 2 + (semester = 1)::int FROM academic_semesters WHERE id = $1)))
+     WHERE ($1::int IS NULL OR g.academic_semester_id = $1)
+       AND ($2::int[] IS NULL OR st.batch_id = ANY($2::int[]))
        AND num_nonnulls(g.attendance, g.assignments, g.participation, g.exams) > 0
      GROUP BY st.id, b.id
      ORDER BY b.year DESC NULLS LAST, b.semester DESC, b.number DESC`,
-    [semesterId],
+    [semesterId, batchIds],
   );
   const students = rows.map((r): RankingStudent => ({
     id: r.id, name: r.name, hasPhoto: r.has_photo, subjects: r.subjects, semesters: r.semesters, score: r.score,
@@ -57,4 +56,10 @@ export async function rankings(semesterId: number | null) {
   } as Record<"overall" | GradeKey, (RankingStudent & { place: number })[]>;
 
   return { batches, best, students: students.length };
+}
+
+// Every batch, newest first, for the "By batch" picker.
+export async function rankingBatches() {
+  const rows = await sql`SELECT id, number, year, semester FROM batches ORDER BY year DESC, semester DESC, number DESC`;
+  return rows.map((b) => ({ id: b.id as number, name: batchLabel(b as { number: number; year: number; semester: number }) }));
 }

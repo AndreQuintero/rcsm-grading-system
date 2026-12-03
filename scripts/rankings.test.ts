@@ -34,32 +34,39 @@ const cleanup = async () => {
       (${a1.id}, ${s2.id}, ${lone}, 5, 5, NULL, NULL), (${a2.id}, ${s1.id}, ${cy}, NULL, NULL, NULL, NULL),
       (${a3.id}, ${s1.id}, ${ann}, 0, 0, 0, 0), (${a4.id}, ${s1.id}, ${bob}, 25, 25, 25, 25)`;
 
-    // a semester: only the batches in it (so no "No batch"), grouped newest first, dense places, inactive left out
-    const r1 = await rankings(a1.id);
+    // by semester: that semester's grades only, grouped by batch (newest first, "No batch" last), dense places, inactive out
+    const r1 = await rankings({ semesterId: a1.id });
     assert.deepEqual(r1.batches.map((b) => [b.label.match(/\d+th batch/)?.[0] ?? b.label, b.students.map((s) => [s.name, s.score, s.place])]), [
       ["9th batch", [["Ranktest Cy", 100, 1]]],
       ["8th batch", [["Ranktest Ann", 100, 1], ["Ranktest Bob", 80, 2]]],
+      ["No batch", [["Ranktest Lone", 10, 1]]],
     ]);
-    assert.equal(r1.students, 3);
-    assert.deepEqual(r1.best.overall.map((s) => [s.name, s.place]), [["Ranktest Ann", 1], ["Ranktest Cy", 1], ["Ranktest Bob", 2]]);
+    assert.equal(r1.students, 4);
+    assert.deepEqual(r1.best.overall.map((s) => [s.name, s.place]), [["Ranktest Ann", 1], ["Ranktest Cy", 1], ["Ranktest Bob", 2], ["Ranktest Lone", 3]]);
     assert.deepEqual(r1.best.participation.map((s) => s.name), ["Ranktest Ann", "Ranktest Cy", "Ranktest Bob"], "no participation grade: not in that chart");
+    const r2 = await rankings({ semesterId: a2.id });
+    assert.deepEqual(r2.batches.map((b) => b.students.map((s) => [s.name, s.score, s.semesters])), [[["Ranktest Bob", 82.55, 1], ["Ranktest Ann", 10, 1]]], "not cumulative");
 
-    // up to a semester: earlier grades count (2092 2nd semester comes before 2092 1st), later ones don't; batch not in it → out
-    const r2 = await rankings(a2.id);
-    assert.deepEqual(r2.batches.map((b) => b.students.map((s) => [s.name, s.score, s.semesters, s.place])), [
-      [["Ranktest Bob", 87.51, 3, 1], ["Ranktest Ann", 55, 2, 2]],
+    // by batch: the chosen batches only, every grade of every semester
+    const rb = await rankings({ batchIds: [b1.id] });
+    assert.deepEqual(rb.batches.map((b) => b.students.map((s) => [s.name, s.score, s.semesters, s.place])), [
+      [["Ranktest Bob", 87.51, 3, 1], ["Ranktest Ann", 36.66, 3, 2]],
     ]);
-    assert.equal(r2.best.attendance[0].types.attendance, 22.51);
+    assert.equal(rb.best.attendance[0].types.attendance, 22.51);
+    const rbb = await rankings({ batchIds: [b1.id, b2.id] });
+    assert.deepEqual(rbb.batches.map((b) => b.students.map((s) => s.name)), [["Ranktest Cy"], ["Ranktest Bob", "Ranktest Ann"]]);
+    const [b3] = await sql`INSERT INTO batches (number, year, semester) VALUES (7, 2087, 1) RETURNING id`;
+    assert.equal((await rankings({ batchIds: [b3.id] })).students, 0, "a batch with no grades");
 
     // all semesters: average of subject totals across semesters, per-type averages where given (2 decimals cut)
-    const all = await rankings(null);
+    const all = await rankings({ semesterId: null });
     const ours = all.batches.flatMap((b) => b.students).filter((s) => s.name.startsWith("Ranktest "));
     const by = Object.fromEntries(ours.map((s) => [s.name.split(" ")[1], s]));
     assert.deepEqual(Object.keys(by).sort(), ["Ann", "Bob", "Cy", "Lone"]);
     assert.deepEqual([by.Ann.score, by.Ann.subjects, by.Ann.semesters, by.Ann.types], [36.66, 3, 3, { attendance: 11.66, assignments: 12.5, participation: 12.5, exams: 12.5 }]);
     assert.deepEqual([by.Bob.score, by.Bob.types.attendance], [87.51, 22.51]);
     assert.equal(by.Cy.subjects, 1, "a row with no grade doesn't count");
-    assert.deepEqual(await rankings(a5.id), { batches: [], best: { overall: [], attendance: [], assignments: [], participation: [], exams: [] }, students: 0 });
+    assert.deepEqual(await rankings({ semesterId: a5.id }), { batches: [], best: { overall: [], attendance: [], assignments: [], participation: [], exams: [] }, students: 0 });
 
     console.log("all rankings checks passed");
   } finally {

@@ -13,11 +13,12 @@ import { batchPeriod } from "@/lib/batch";
 import { periodKey, semesterChoices } from "@/lib/dashboard";
 import { todayIso } from "@/lib/dates";
 import { GRADE_MAX, GRADE_TYPES } from "@/lib/grading-shared";
-import { rankings } from "@/lib/rankings";
+import { rankingBatches, rankings } from "@/lib/rankings";
 import { cn } from "@/lib/utils";
 import { SemesterSelect } from "../_dashboard/SemesterSelect";
+import { SubjectMultiSelect } from "../SubjectMultiSelect";
 
-type SearchParams = { semester?: string };
+type SearchParams = { semester?: string; view?: string; batch?: string | string[] };
 
 const plural = (n: number, word: string) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
 const one = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -31,18 +32,25 @@ export default function Page({ searchParams }: { searchParams: Promise<SearchPar
   );
 }
 
-// Admin only. ?semester=<id> ranks one semester; anything else (default) ranks all semesters together.
+// Admin only. Two views: "By semester" (default; ?semester=<id> = that semester's grades only, else all semesters) and
+// "By batch" (?view=batch&batch=<id>&batch=<id>…: the chosen batches, each student with every grade they have).
 async function Rankings({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await requireRole("admin");
-  const [sp, choices] = await Promise.all([searchParams, semesterChoices()]);
-  const selected = choices.find((c) => String(c.id) === sp.semester) ?? null;
-  const { batches, best, students } = await rankings(selected?.id ?? null);
+  const [sp, choices, batchOptions] = await Promise.all([searchParams, semesterChoices(), rankingBatches()]);
+  const byBatch = sp.view === "batch";
+  const selected = byBatch ? null : (choices.find((c) => String(c.id) === sp.semester) ?? null);
+  const picked = byBatch ? [...new Set([sp.batch ?? []].flat().map(Number))].filter((id) => batchOptions.some((b) => b.id === id)) : [];
+  const waiting = byBatch && picked.length === 0; // "By batch" before any batch is picked
+  const { batches, best, students } = waiting
+    ? { batches: [], best: null, students: 0 }
+    : await rankings(byBatch ? { batchIds: picked } : { semesterId: selected?.id ?? null });
   const nowKey = periodKey(batchPeriod(todayIso()));
   const period = selected ? periodLabel(selected) : "All semesters";
-  // scores span several semesters, so a student opens their all-semesters record
-  const record = (id: number) => `/student-records/${id}/all`;
-  const scope = selected ? `Every grade up to ${period}` : "Every grade, all semesters";
-  const top = best.overall[0];
+  // one semester opens that semester's record; otherwise the scores span semesters, so the all-semesters record
+  const record = (id: number) => `/student-records/${id}/${selected?.id ?? "all"}`;
+  const scope = selected ? `${period} grades only` : "Every grade, all semesters";
+  const top = best?.overall[0];
+  const tab = "rounded-full px-4 py-2 text-sm font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/40";
 
   const stats: { label: string; value: string; icon: LucideIcon; tint: string }[] = [
     { label: "Students ranked", value: students.toLocaleString("en-US"), icon: Users, tint: "bg-primary/10 text-primary" },
@@ -58,19 +66,34 @@ async function Rankings({ searchParams }: { searchParams: Promise<SearchParams> 
             <h1 id="rankings" className="font-heading text-2xl font-bold sm:text-3xl">Rankings</h1>
             <p className="mt-1 max-w-xl text-sm text-muted-foreground">
               Students ranked by their final grades, batch by batch: the average of their subject totals (out of 100).
-              Pick a semester to see the batches in it, scored with every grade up to that semester. Inactive students
-              are left out. Select a student to open their record.
+              By semester counts that semester&apos;s grades only; by batch counts every grade of the batches you pick, whatever
+              the semester. Inactive students are left out. Select a student to open their record.
             </p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <SemesterSelect
-                basePath="/rankings"
-                value={selected?.id ?? "all"}
-                choices={[
-                  { id: "all", label: "All semesters", current: false },
-                  ...choices.map((c) => ({ id: c.id, label: periodLabel(c), current: periodKey(c) === nowKey })),
-                ]}
-              />
-            </div>
+            <nav aria-label="Ranking view" className="mt-6 inline-flex gap-1 rounded-full bg-muted p-1">
+              <Link href="/rankings" aria-current={byBatch ? undefined : "page"} className={cn(tab, byBatch ? "text-muted-foreground hover:text-foreground" : "bg-card shadow-sm")}>By semester</Link>
+              <Link href="/rankings?view=batch" aria-current={byBatch ? "page" : undefined} className={cn(tab, byBatch ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground")}>By batch</Link>
+            </nav>
+            {byBatch ? (
+              // a GET form: the picked batches go in the address as batch=<id>, so a comparison can be bookmarked
+              <form action="/rankings" key={picked.join(",")} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+                <input type="hidden" name="view" value="batch" />
+                <div className="min-w-0 flex-1 sm:max-w-lg">
+                  <SubjectMultiSelect name="batch" label="Batches to rank" options={batchOptions} defaultValue={picked} placeholder="Type to search batches…" />
+                </div>
+                <Button type="submit" size="lg">Show rankings</Button>
+              </form>
+            ) : (
+              <div className="mt-4">
+                <SemesterSelect
+                  basePath="/rankings"
+                  value={selected?.id ?? "all"}
+                  choices={[
+                    { id: "all", label: "All semesters", current: false },
+                    ...choices.map((c) => ({ id: c.id, label: periodLabel(c), current: periodKey(c) === nowKey })),
+                  ]}
+                />
+              </div>
+            )}
           </div>
           <LottiePlayer name="data-analysis" className="hidden size-64 md:block lg:size-72" />
         </div>
@@ -87,12 +110,21 @@ async function Rankings({ searchParams }: { searchParams: Promise<SearchParams> 
         </dl>
       </section>
 
-      {students === 0 ? (
+      {waiting ? (
+        <section aria-labelledby="pick-batches" className={cn(panel, "flex flex-col items-center px-6 py-10 text-center")}>
+          <LottiePlayer name="calendar-booking" className="aspect-[16/9] w-64" />
+          <h2 id="pick-batches" className="mt-2 font-heading text-2xl font-bold">Pick the batches to rank</h2>
+          <p className="mt-2 max-w-md text-muted-foreground">
+            Add one or more batches above and select Show rankings. Each student is scored with every final grade they have, across all semesters.
+          </p>
+        </section>
+      ) : students === 0 || !best ? (
         <section aria-labelledby="no-rankings" className={cn(panel, "flex flex-col items-center px-6 py-10 text-center")}>
           <LottiePlayer name="get-things-done" className="aspect-[1100/1000] w-56" />
           <h2 id="no-rankings" className="mt-2 font-heading text-2xl font-bold">No rankings yet</h2>
           <p className="mt-2 max-w-md text-muted-foreground">
-            {selected ? `No student of a batch in ${period} has a final grade up to that semester.` : "No student has a final grade yet."} Rankings show up as
+            {byBatch ? `No student of ${picked.length === 1 ? "this batch" : "these batches"} has a final grade yet.`
+              : selected ? `No student has a final grade in ${period} yet.` : "No student has a final grade yet."} Rankings show up as
             teachers grade their students{selected ? "; try All semesters or another semester." : "."}
           </p>
           <Button asChild size="lg" className="mt-6">
