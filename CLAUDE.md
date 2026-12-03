@@ -70,7 +70,7 @@ app/
                         comment, ScoreBars + ScoreGauge, no-grades state)
   rankings/             admin "Rankings" (menu item after Student records): ?semester=<id> one semester, else All semesters
                         (SemesterSelect pill with an "All semesters" choice); hero (data-analysis Lottie) + 3 stats; "Best students"
-                        charts (RankingBars: top 5 + "n more tied" overall /100 and per grade type /25, every batch together); one panel
+                        charts (RankingBars: place, avatar, name + batch, bar; top 5 + "n more tied" overall /100 and per grade type /25, every batch together); one panel
                         per batch (newest first, "No batch" last) with a RankingList (dense places) linking to /student-records/<id>/<sem|all>;
                         score = average of the student's subject totals (as the dashboard Top students), inactive left out; no grades →
                         get-things-done empty state (`rankings` in lib/rankings.ts)
