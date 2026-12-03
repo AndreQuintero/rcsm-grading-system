@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS teachers (
 CREATE TABLE IF NOT EXISTS subjects (
   id serial PRIMARY KEY,
   name text NOT NULL UNIQUE,
+  credit_hours int CHECK (credit_hours BETWEEN 1 AND 1000), -- optional subject credit in hours (migration 027)
   created_at timestamptz NOT NULL DEFAULT now()
 );
 

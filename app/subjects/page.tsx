@@ -82,6 +82,7 @@ async function Results({ searchParams }: { searchParams: Promise<SearchParams> }
           <TableHeader>
             <TableRow>
               <TableHead className="pl-4">Name</TableHead>
+              <TableHead className="w-32">Credit</TableHead>
               <TableHead className="w-24 pr-4 text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -89,6 +90,9 @@ async function Results({ searchParams }: { searchParams: Promise<SearchParams> }
             {subjects.map((s) => (
               <TableRow key={s.id}>
                 <TableCell className="pl-4 font-medium">{s.name}</TableCell>
+                <TableCell className="tabular-nums">
+                  {s.credit_hours === null ? <span className="text-muted-foreground" aria-label="No credit">–</span> : `${s.credit_hours} h`}
+                </TableCell>
                 <TableCell className="pr-4">
                   <div className="flex justify-end gap-1">
                     <EditLink href={`/subjects/${s.id}/edit`} label={`Edit ${s.name}`} />
@@ -99,7 +103,7 @@ async function Results({ searchParams }: { searchParams: Promise<SearchParams> }
             ))}
             {subjects.length === 0 && (
               <TableRow>
-                <TableCell colSpan={2} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={3} className="py-10 text-center text-muted-foreground">
                   <EmptyAnimation />
                   No subjects match this filter.
                 </TableCell>

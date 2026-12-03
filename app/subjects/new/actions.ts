@@ -5,7 +5,8 @@ import { insertSubjects, type SubjectFormState } from "@/lib/subject";
 
 export type { SubjectFormState };
 
-export async function createSubjects(names: string[]): Promise<SubjectFormState> {
+export async function createSubjects(rows: { name: string; credit: string }[]): Promise<SubjectFormState> {
   await requireRole("admin");
-  return insertSubjects(names);
+  if (!Array.isArray(rows)) return { errors: "Add at least one subject name." };
+  return insertSubjects(rows);
 }
