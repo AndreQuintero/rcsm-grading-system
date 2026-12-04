@@ -62,7 +62,8 @@ export async function checkSetupToken(token: string): Promise<{ id: number; hash
 
 // Uses the token to set the password, in one statement: the token must still be unused and unexpired, and the
 // user active; a setup link also needs the account to have no password yet (a reset link may replace it).
-// Marks the token used, clears any lockout and ends the user's sessions. Returns false otherwise.
+// Marks the token used, clears any lockout and the email's sign-in rate limits (the link proved the inbox) and
+// ends the user's sessions. Returns false otherwise.
 export async function consumeSetupToken(token: string, passwordHash: string): Promise<boolean> {
   const t = await checkSetupToken(token);
   if (!t) return false;
@@ -93,6 +94,7 @@ export async function consumeSetupToken(token: string, passwordHash: string): Pr
       RETURNING users.id, users.email, tok.purpose
     ),
     ended AS (DELETE FROM sessions WHERE user_id IN (SELECT id FROM u)),
+    unlimited AS (DELETE FROM auth_rate_limits WHERE key IN (SELECT s || ':email:' || email FROM u, unnest(ARRAY['email', 'password']) s)),
     logged AS (INSERT INTO auth_audit (event, user_id, email, detail) SELECT 'password_set', id, email, jsonb_build_object('purpose', purpose) FROM u)
     SELECT id FROM u`;
   return rows.length > 0;
