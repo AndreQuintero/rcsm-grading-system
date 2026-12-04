@@ -68,6 +68,16 @@ app/
                         semesters, picker option "All semesters") (dashboard-style semester row: Calendar booking Lottie, period,
                         graded count, and the SemesterSelect pill with pathTemplate over the student's semesters, always shown; StudentHero, GradeAverages, one card per subject with grades + its teachers +
                         comment, ScoreBars + ScoreGauge, no-grades state)
+  rankings/             admin "Rankings" (menu item after Student records). Two views (pill tabs): "By semester" (default;
+                        SemesterSelect with "All semesters" (?semester=all) + each semester, ?semester=<id> = **that semester's grades only**, not
+                        cumulative; default = the current or latest started semester, pickDefault) and "By batch" (?view=batch&batch=<id>…: GET form with SubjectMultiSelect over every batch, any number;
+                        the picked batches with **every grade they have, whatever the semester**; none picked → "Pick the batches to rank"
+                        state, calendar-booking Lottie). Hero (data-analysis Lottie) + 3 stats; one panel per batch (newest first, "No batch"
+                        last) with a RankingList (dense places), then "Best students" charts (RankingBars: place, avatar, name + batch, bar;
+                        top 5 + "n more tied" overall /100 and per grade type /25, every batch shown together). Score = average of the
+                        student's subject totals (as the dashboard Top students), inactive left out; rows link to the record of the
+                        semester shown, else /student-records/<id>/all; no grades → get-things-done empty state (lib/rankings.ts:
+                        `rankings({ semesterId } | { batchIds })`, `rankingBatches`)
   users/                 admin view of sign-in accounts (users table): list (username/email/status filters; status = USER_STATUS_SQL, isUserStatus) + [id] details; no register/
                         edit/delete — only Inactivate/Reactivate (ActiveToggle, AlertDialog + toast; not for your own account) and, when the user
                         has passkeys, "Remove biometric devices" (ClearPasskeysButton → clearUserPasskeys; details row "Biometric sign-in")
@@ -188,6 +198,8 @@ Conventions:
 
 - Students, teachers and admins have an optional `photo` bytea + `photo_type` (JPEG/PNG/WebP ≤ 2 MB; `lib/photo.ts`
   parses it; an update keeps it unless a new file or "Remove current photo" is sent). Lists don't load or show it.
+- `subjects.credit_hours` (migration 027): optional subject credit, whole hours 1–1000 (`parseCredit` in lib/subject-shared.ts,
+  shared by the form and the server); each register row and the edit form have a "Credit (hours)" field, the list a Credit column ("40 h" / "–").
 - `teachers` (unique email) and `subjects` (unique name) are not linked directly: what a teacher teaches is set per
   **academic semester** (the old `teacher_subjects` table is dropped by migration 013).
 - `academic_semesters`: `year` (2000–2100) + `semester` (1/2), **`UNIQUE (year, semester)`** (duplicate → error toast +
@@ -332,7 +344,7 @@ Node's `fetch` (used by the Neon driver) needs the proxy flags here; Vercel does
 NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt npx --yes tsx scripts/batches.test.ts
 ```
 
-Same prefix for `final-grades`, `exams`, `class-work`, `passkeys`, `assignments`, `student-records`, `gradings`, `dashboard`, `students`, `teachers`, `subjects`, `batches`, `academic-semesters`, `admins`, `users`, `auth` tests and for `scripts/migrate.ts db/migrations/<file>.sql`.
+Same prefix for `rankings`, `final-grades`, `exams`, `class-work`, `passkeys`, `assignments`, `student-records`, `gradings`, `dashboard`, `students`, `teachers`, `subjects`, `batches`, `academic-semesters`, `admins`, `users`, `auth` tests and for `scripts/migrate.ts db/migrations/<file>.sql`.
 The sign-in browser test starts its own `next start` (run `npm run build` first; emails go to a local outbox file):
 
 ```bash
@@ -371,7 +383,7 @@ semester), 006 admins, 007 auth (users, user_roles, tokens, sessions, rate limit
 `scripts/backfill-users.ts`), 008 token purpose (setup | reset), 009 admin/teacher photos, 010 users.photo (avatar), 011 users.disabled_at (admin block), 012 academic semesters, 013 drop teacher_subjects (applied after
 the deploy that stopped reading it), 014 gradings (subject_batches, grades), 015 delete accounts whose email is in no role table, 016 new grade columns (attendance, assignments, exams), 017 drop the old grade columns (midterm, presence, final_exam;
 it also deleted the 9 old-type grade rows). 016b-clear-old-grades.sql was never run and is obsolete: it reads the dropped
-columns and would fail. 018 assignments (assignments, assignment_scores), 019 passkeys (user_passkeys, webauthn_challenges, sessions.method), 020 class work (class_meetings, class_meeting_marks), 021 assignments.meeting_id (deleted the 4 existing assignments), 022 class_meeting_marks.participation_comment, 023 assignment_scores.comment (score nullable, score-or-comment check), 024 exams (exams, exam_scores), 025 grades columns → numeric(5,2), 026 grades *_avg + edited (teacher overrides). A migration that removes something production code still reads must wait
+columns and would fail. 018 assignments (assignments, assignment_scores), 019 passkeys (user_passkeys, webauthn_challenges, sessions.method), 020 class work (class_meetings, class_meeting_marks), 021 assignments.meeting_id (deleted the 4 existing assignments), 022 class_meeting_marks.participation_comment, 023 assignment_scores.comment (score nullable, score-or-comment check), 024 exams (exams, exam_scores), 025 grades columns → numeric(5,2), 026 grades *_avg + edited (teacher overrides), 027 subjects.credit_hours. A migration that removes something production code still reads must wait
 for that code's deploy, since the database is shared. Production uses the same database, so a migration is live immediately — note it in the PR.
 
 ## Git, PRs and deployment
