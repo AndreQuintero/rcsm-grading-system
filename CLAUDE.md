@@ -34,7 +34,7 @@ app/
                         same-site link clicks (capture phase: <Link> preventDefaults), GET form submits, forms with
                         `data-navigates` (switch role, sign out) and startNavigationProgress() (router.push/replace callers);
                         ends when the address changed AND no `data-slot="skeleton"` is left (PPR shows the shell at once); 10 s cap
-  SiteHeader.tsx        charcoal sidebar nav (Teachers, Subjects, Students, Student records, Batches, Semesters, Admins, Users); active link via usePathname in Suspense;
+  SiteHeader.tsx        charcoal sidebar nav (Teachers, Subjects, Students, Student records, Rankings, Pending work, Batches, Semesters, Admins, Users); active link via usePathname in Suspense;
                         below md a top bar with a burger: MobileMenu (components/ui/sheet, slides in from the right) shows the
                         same SessionNav pieces (account card, links, switch role, sign out) and closes on navigation;
                         the session menu is hidden on the public sign-in pages (HideOnPublicPages, PUBLIC_PATHS in lib/auth/roles.ts,
@@ -78,6 +78,13 @@ app/
                         student's subject totals (as the dashboard Top students), inactive left out; rows link to the record of the
                         semester shown, else /student-records/<id>/all; no grades → get-things-done empty state (lib/rankings.ts:
                         `rankings({ semesterId } | { batchIds })`, `rankingBatches`)
+  pending-work/         admin "Pending work" (menu item after Rankings): SemesterSelect (?semester=, default pickDefault) + hero
+                        (get-things-done Lottie, stats: teachers, subjects, pending items, all caught up); one panel per teacher of the
+                        semester (avatar, name, email, age, subject count, "n pending items" / "All caught up"; most pending first, then
+                        name) with a card per subject (fully graded bar + the teacher-home items: no batch → link to Assign batches, the
+                        teacher's weekly meetings missing marks, students missing final grades by type); no semester / no teachers →
+                        calendar-booking empty state (lib/pending-work.ts `semesterPending`: semesterDetail + teacherSubjects +
+                        meetingPending + subjectGrading/homeSummary; final grades are shared, so they show under each teacher of the subject)
   users/                 admin view of sign-in accounts (users table): list (username/email/status filters; status = USER_STATUS_SQL, isUserStatus) + [id] details; no register/
                         edit/delete — only Inactivate/Reactivate (ActiveToggle, AlertDialog + toast; not for your own account) and, when the user
                         has passkeys, "Remove biometric devices" (ClearPasskeysButton → clearUserPasskeys; details row "Biometric sign-in")
@@ -348,7 +355,7 @@ Node's `fetch` (used by the Neon driver) needs the proxy flags here; Vercel does
 NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt npx --yes tsx scripts/batches.test.ts
 ```
 
-Same prefix for `rankings`, `final-grades`, `exams`, `class-work`, `passkeys`, `assignments`, `student-records`, `gradings`, `dashboard`, `students`, `teachers`, `subjects`, `batches`, `academic-semesters`, `admins`, `users`, `auth` tests and for `scripts/migrate.ts db/migrations/<file>.sql`.
+Same prefix for `pending-work`, `rankings`, `final-grades`, `exams`, `class-work`, `passkeys`, `assignments`, `student-records`, `gradings`, `dashboard`, `students`, `teachers`, `subjects`, `batches`, `academic-semesters`, `admins`, `users`, `auth` tests and for `scripts/migrate.ts db/migrations/<file>.sql`.
 The sign-in browser test starts its own `next start` (run `npm run build` first; emails go to a local outbox file):
 
 ```bash
