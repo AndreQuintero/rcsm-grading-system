@@ -39,7 +39,7 @@ app/
                         same SessionNav pieces (account card, links, switch role, sign out) and closes on navigation;
                         the session menu is hidden on the public sign-in pages (HideOnPublicPages, PUBLIC_PATHS in lib/auth/roles.ts,
                         shared with the proxy) because the root layout stays mounted when an expired session redirects to /login
-  ConfirmDeleteButton   trash icon + AlertDialog; takes a bound server action (+ optional note)
+  ConfirmDeleteButton   trash icon + AlertDialog; takes a bound server action (+ optional note); an action returning { error } shows it as an error toast
   EditLink              pencil icon link with tooltip
   SearchSelect          single-choice select you can type into: `name` → hidden input (Student records batch filter),
                         `onPick` → an action that resets (semester form "Add a teacher…")
@@ -260,7 +260,7 @@ Conventions:
   excused left out (`meetingSummary` in lib/class-work-shared.ts). Deleting a meeting (its marks and
   assignments) or semester cascades. Attendance is saved per meeting + subject (`saveAttendance`: upsert for the students the subject grades, blank clears,
   other marks of the row kept); a meeting can't be deleted while it holds marks or assignments of a subject its
-  teacher no longer teaches that semester (shared work; `deleteMeeting`); participation score + `participation_comment` (migration 022, ≤ 2000) likewise
+  teacher no longer teaches that semester (shared work; `deleteMeeting`; the list toasts why, naming the subjects: `meetingLockedSubjects`); participation score + `participation_comment` (migration 022, ≤ 2000) likewise
   (`saveParticipation`: the listed students' row values are replaced, attendance kept).
 - **Score records**: a teacher's students = in a batch bound to one of their (semester, subject), or graded in one
   (inactive included; a later unbinding keeps graded students listed). The record's gauge counts 25 possible points per

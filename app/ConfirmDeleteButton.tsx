@@ -2,6 +2,7 @@
 
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -15,14 +16,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-// action is a bound server action, e.g. deleteTeacher.bind(null, id).
+// action is a bound server action, e.g. deleteTeacher.bind(null, id); one that returns { error } has it shown as a toast.
 export function ConfirmDeleteButton({
   action,
   name,
   noun,
   note,
 }: {
-  action: (formData: FormData) => void | Promise<void>;
+  action: (formData: FormData) => void | Promise<void | { error?: string }>;
   name: string;
   noun: string;
   note?: string;
@@ -48,7 +49,7 @@ export function ConfirmDeleteButton({
       </Tooltip>
       <AlertDialogContent>
         {/* a plain form so the server action runs; the dialog closes as it is submitted */}
-        <form action={action} onSubmit={() => setOpen(false)} className="contents">
+        <form action={async (fd) => { const r = await action(fd); if (r?.error) toast.error(r.error); }} onSubmit={() => setOpen(false)} className="contents">
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {noun}?</AlertDialogTitle>
             <AlertDialogDescription>

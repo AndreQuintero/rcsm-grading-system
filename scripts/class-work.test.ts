@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { sql } from "../lib/db";
 import { createAcademicSemester } from "../lib/academic-semester";
-import { deleteMeeting, getMeeting, insertMeeting, listMeetings, meetingAssignmentCount, meetingStudents, saveAttendance, saveParticipation, updateMeeting } from "../lib/class-work";
+import { deleteMeeting, getMeeting, meetingLockedSubjects, insertMeeting, listMeetings, meetingAssignmentCount, meetingStudents, saveAttendance, saveParticipation, updateMeeting } from "../lib/class-work";
 import { meetingSummary, parseAttendance, parseMeeting, parseParticipation } from "../lib/class-work-shared";
 import { bindBatch } from "../lib/grading";
 
@@ -124,6 +124,7 @@ const fd = (o: Record<string, string>) => { const f = new FormData(); for (const
     await sql`DELETE FROM academic_semester_teacher_subjects WHERE academic_semester_id = ${sem} AND teacher_id = ${ada} AND subject_id = ${art}`;
     assert.equal(await deleteMeeting(ada, w1), false, "refused: art work in it");
     assert.ok(await getMeeting(ada, w1));
+    assert.deepEqual(await meetingLockedSubjects(ada, w1), ["TchTest CW Art"]);
     await sql`INSERT INTO academic_semester_teacher_subjects VALUES (${sem}, ${ada}, ${art})`;
 
     // deleting a meeting removes its marks and assignments only

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { deleteMeeting, getMeeting, insertMeeting, meetingStudents, saveAttendance, saveParticipation, updateMeeting } from "@/lib/class-work";
+import { deleteMeeting, getMeeting, meetingLockedSubjects, insertMeeting, meetingStudents, saveAttendance, saveParticipation, updateMeeting } from "@/lib/class-work";
 import { parseAttendance, parseMeeting, parseParticipation, type MeetingFormState, type ParticipationState } from "@/lib/class-work-shared";
 import { requireTeacher, teaches } from "@/lib/grading";
 
@@ -28,12 +28,17 @@ export async function updateMeetingAction(meetingId: number, _prev: MeetingFormS
   return { message: `Saved ${p.data.name}.`, values: echo(fd) };
 }
 
-export async function deleteMeetingAction(meetingId: number): Promise<void> {
+// Refused (with a message for the toast) while the meeting holds shared work of a subject the teacher no longer teaches.
+export async function deleteMeetingAction(meetingId: number): Promise<{ error?: string }> {
   const { teacherId } = await requireTeacher();
   if (!id(meetingId)) throw new Error("Invalid meeting id");
-  if (!(await deleteMeeting(teacherId, meetingId)) && (await getMeeting(teacherId, meetingId)))
-    throw new Error("This weekly meeting has work of a subject you no longer teach, so it can't be deleted.");
+  if (!(await deleteMeeting(teacherId, meetingId))) {
+    const [m, locked] = await Promise.all([getMeeting(teacherId, meetingId), meetingLockedSubjects(teacherId, meetingId)]);
+    if (m && locked.length)
+      return { error: `${m.name} can't be deleted: it has class work of ${locked.join(", ")}, which you no longer teach this semester. That work is shared with the subject's teachers. Ask an admin if it should go.` };
+  }
   revalidatePath("/teacher/gradings/class-work", "layout");
+  return {};
 }
 
 // Attendance of one meeting + subject: the teacher's own meeting, a subject they teach in its semester, and only the
