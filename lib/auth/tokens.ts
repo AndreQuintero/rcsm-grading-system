@@ -62,8 +62,8 @@ export async function checkSetupToken(token: string): Promise<{ id: number; hash
 
 // Uses the token to set the password, in one statement: the token must still be unused and unexpired, and the
 // user active; a setup link also needs the account to have no password yet (a reset link may replace it).
-// Marks the token used, clears any lockout and the email's sign-in rate limits (the link proved the inbox) and
-// ends the user's sessions. Returns false otherwise.
+// Marks the token used, clears any lockout and the email's sign-in rate limits (the link proved the inbox), ends the
+// user's sessions and, for a reset link, removes their passkeys. Returns false otherwise.
 export async function consumeSetupToken(token: string, passwordHash: string): Promise<boolean> {
   const t = await checkSetupToken(token);
   if (!t) return false;
@@ -94,6 +94,10 @@ export async function consumeSetupToken(token: string, passwordHash: string): Pr
       RETURNING users.id, users.email, tok.purpose
     ),
     ended AS (DELETE FROM sessions WHERE user_id IN (SELECT id FROM u)),
+    -- a reset link (forgotten or possibly stolen password) also removes biometric devices someone may have added
+    keys AS (DELETE FROM user_passkeys WHERE user_id IN (SELECT id FROM u WHERE purpose = 'reset') RETURNING user_id),
+    keys_logged AS (INSERT INTO auth_audit (event, user_id, email, detail)
+      SELECT 'passkeys_cleared', u.id, u.email, jsonb_build_object('by', 'reset', 'count', count(*)) FROM keys JOIN u ON u.id = keys.user_id GROUP BY u.id, u.email),
     unlimited AS (DELETE FROM auth_rate_limits WHERE key IN (SELECT s || ':email:' || email FROM u, unnest(ARRAY['email', 'password']) s)),
     logged AS (INSERT INTO auth_audit (event, user_id, email, detail) SELECT 'password_set', id, email, jsonb_build_object('purpose', purpose) FROM u)
     SELECT id FROM u`;

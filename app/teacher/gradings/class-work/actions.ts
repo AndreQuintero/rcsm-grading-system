@@ -31,7 +31,8 @@ export async function updateMeetingAction(meetingId: number, _prev: MeetingFormS
 export async function deleteMeetingAction(meetingId: number): Promise<void> {
   const { teacherId } = await requireTeacher();
   if (!id(meetingId)) throw new Error("Invalid meeting id");
-  await deleteMeeting(teacherId, meetingId);
+  if (!(await deleteMeeting(teacherId, meetingId)) && (await getMeeting(teacherId, meetingId)))
+    throw new Error("This weekly meeting has work of a subject you no longer teach, so it can't be deleted.");
   revalidatePath("/teacher/gradings/class-work", "layout");
 }
 

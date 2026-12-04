@@ -49,9 +49,16 @@ export async function updateMeeting(teacherId: number, id: number, m: MeetingInp
     WHERE id = ${id} AND teacher_id = ${teacherId} RETURNING id`).length > 0;
 }
 
-// Its marks are removed too (cascade).
+// Its marks and assignments are removed too (cascade). Refused while it holds marks or assignments of a subject the
+// teacher no longer teaches in that semester: those are shared with the subject's other teachers (security audit).
 export async function deleteMeeting(teacherId: number, id: number): Promise<boolean> {
-  const [m] = await sql`DELETE FROM class_meetings WHERE id = ${id} AND teacher_id = ${teacherId} RETURNING academic_semester_id`;
+  const [m] = await sql`DELETE FROM class_meetings m WHERE id = ${id} AND teacher_id = ${teacherId}
+    AND NOT EXISTS (
+      SELECT 1 FROM (SELECT subject_id FROM assignments WHERE meeting_id = m.id
+                     UNION SELECT subject_id FROM class_meeting_marks WHERE meeting_id = m.id) x
+      WHERE NOT EXISTS (SELECT 1 FROM academic_semester_teacher_subjects ts
+                        WHERE ts.academic_semester_id = m.academic_semester_id AND ts.teacher_id = m.teacher_id AND ts.subject_id = x.subject_id))
+    RETURNING academic_semester_id`;
   if (m) await syncGrades(m.academic_semester_id as number);
   return Boolean(m);
 }

@@ -120,6 +120,12 @@ const fd = (o: Record<string, string>) => { const f = new FormData(); for (const
     assert.deepEqual(marks.map((x) => x.marks.participation), [85, null], "cleared for the listed student only");
     assert.equal(marks[1].marks.attendance, "excused");
 
+    // a teacher taken off a subject can't delete a meeting holding that subject's shared work
+    await sql`DELETE FROM academic_semester_teacher_subjects WHERE academic_semester_id = ${sem} AND teacher_id = ${ada} AND subject_id = ${art}`;
+    assert.equal(await deleteMeeting(ada, w1), false, "refused: art work in it");
+    assert.ok(await getMeeting(ada, w1));
+    await sql`INSERT INTO academic_semester_teacher_subjects VALUES (${sem}, ${ada}, ${art})`;
+
     // deleting a meeting removes its marks and assignments only
     assert.equal(await deleteMeeting(ada, w1), true);
     assert.equal((await sql`SELECT count(*)::int AS n FROM assignments WHERE meeting_id = ${w1}`)[0].n, 0);
