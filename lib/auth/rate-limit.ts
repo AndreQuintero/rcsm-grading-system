@@ -5,7 +5,7 @@ export const RATE_MAX = 5;
 export const RATE_WINDOW_MINUTES = 15;
 // Per IP it is much higher: a school network or event Wi-Fi puts everyone behind one public IP, and 5 shared
 // attempts locked them all out (Dec 2026). Guessing one account stays capped by the per-email limit and the lockout.
-export const IP_RATE_MAX = 100;
+export const IP_RATE_MAX = 40;
 
 // Counts one attempt for key in a fixed window (atomic upsert). Returns false once the limit is passed.
 export async function hit(key: string, max = RATE_MAX, windowMinutes = RATE_WINDOW_MINUTES): Promise<boolean> {

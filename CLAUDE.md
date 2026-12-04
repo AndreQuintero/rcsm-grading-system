@@ -295,7 +295,7 @@ Conventions:
   correct password; a wrong password still gets the generic error.
 - `/login` step 1 always answers the same; sync + setup email run in `after()`. Step 2 errors are always
   "Invalid email or password." (dummy Argon2 verify when no user). 5 failures → lock 15 min, doubling.
-- Rate limits (`auth_rate_limits`, fixed 15-min windows) for each step: 5 per email and **100 per IP** (`IP_RATE_MAX`: a
+- Rate limits (`auth_rate_limits`, fixed 15-min windows) for each step: 5 per email and **40 per IP** (`IP_RATE_MAX`: a
   school/event Wi-Fi puts everyone behind one public IP; at 5 per IP one shared network locked every password user out
   for ~45 min in Dec 2026). A rate-limited password step says "Too many sign-in attempts…" (not the generic error, which
   made people reset and retry). Setting a password (setup or reset link) clears that email's `email:`/`password:` limits

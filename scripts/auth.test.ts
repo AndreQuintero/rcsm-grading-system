@@ -262,13 +262,13 @@ const sentTo = (email: string) => (existsSync(outbox) ? readFileSync(outbox, "ut
     await sql`UPDATE auth_rate_limits SET window_start = now() - interval '16 minutes' WHERE key = ${key}`;
     assert.equal(await hit(key), true, "new window");
     console.log("ok  14. rate limit counter: 5 per 15 minutes per key, then refused; resets after the window");
-    // one shared IP (school or event Wi-Fi): 30 people signing in is fine; 100 per 15 minutes is the cap
+    // one shared IP (school or event Wi-Fi): 30 people signing in is fine; 40 per 15 minutes is the cap
     const shared = "203.0.113.77";
     for (let i = 0; i < 30; i++) assert.equal(await allowAttempt("password", shared, `crowd${i}${D}`), true, `person ${i + 1} on the shared IP`);
-    await sql`UPDATE auth_rate_limits SET count = 100 WHERE key = ${"password:ip:" + shared}`;
-    assert.equal(await allowAttempt("password", shared, `crowd99${D}`), false, "the 101st attempt from one IP is refused");
+    await sql`UPDATE auth_rate_limits SET count = 40 WHERE key = ${"password:ip:" + shared}`;
+    assert.equal(await allowAttempt("password", shared, `crowd99${D}`), false, "the 41st attempt from one IP is refused");
     await sql`DELETE FROM auth_rate_limits WHERE key LIKE ${"%203.0.113.%"}`;
-    console.log("ok  14b. one shared IP: 100 attempts per 15 minutes (per email stays 5)");
+    console.log("ok  14b. one shared IP: 40 attempts per 15 minutes (per email stays 5)");
 
 
     // ---- avatar: copied once at the first password set, admin → teacher → student; independent afterwards
