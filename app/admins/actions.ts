@@ -35,10 +35,11 @@ export async function updateAdmin(id: number, _prev: AdminFormState, formData: F
   return { message: `Updated ${fullName}.`, values: { fullName, dateOfBirth, email } };
 }
 
+// Never your own admin record (security audit): that also keeps the last admin, since whoever deletes is an admin.
 export async function deleteAdmin(id: number): Promise<void> {
-  await requireRole("admin");
+  const me = await requireRole("admin");
   if (!Number.isInteger(id) || id < 1) throw new Error("Invalid admin id");
-  const [gone] = await sql`DELETE FROM admins WHERE id = ${id} RETURNING email`;
+  const [gone] = await sql`DELETE FROM admins WHERE id = ${id} AND lower(email) <> ${me.email.toLowerCase()} RETURNING email`;
   if (gone) await syncUserFromRoleTables(gone.email as string);
   revalidatePath("/admins");
 }

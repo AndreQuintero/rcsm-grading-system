@@ -39,7 +39,7 @@ app/
                         same SessionNav pieces (account card, links, switch role, sign out) and closes on navigation;
                         the session menu is hidden on the public sign-in pages (HideOnPublicPages, PUBLIC_PATHS in lib/auth/roles.ts,
                         shared with the proxy) because the root layout stays mounted when an expired session redirects to /login
-  ConfirmDeleteButton   trash icon + AlertDialog; takes a bound server action (+ optional note)
+  ConfirmDeleteButton   trash icon + AlertDialog; takes a bound server action (+ optional note); an action returning { error } shows it as an error toast
   EditLink              pencil icon link with tooltip
   SearchSelect          single-choice select you can type into: `name` → hidden input (Student records batch filter),
                         `onPick` → an action that resets (semester form "Add a teacher…")
@@ -259,7 +259,8 @@ Conventions:
   meeting's assignments of the subject (`class_meeting_marks.assignments` is unused). Attendance % = (present + late) / (present + late + absent),
   excused left out (`meetingSummary` in lib/class-work-shared.ts). Deleting a meeting (its marks and
   assignments) or semester cascades. Attendance is saved per meeting + subject (`saveAttendance`: upsert for the students the subject grades, blank clears,
-  other marks of the row kept); participation score + `participation_comment` (migration 022, ≤ 2000) likewise
+  other marks of the row kept); a meeting can't be deleted while it holds marks or assignments of a subject its
+  teacher no longer teaches that semester (shared work; `deleteMeeting`; the list toasts why, naming the subjects: `meetingLockedSubjects`); participation score + `participation_comment` (migration 022, ≤ 2000) likewise
   (`saveParticipation`: the listed students' row values are replaced, attendance kept).
 - **Score records**: a teacher's students = in a batch bound to one of their (semester, subject), or graded in one
   (inactive included; a later unbinding keeps graded students listed). The record's gauge counts 25 possible points per
@@ -283,7 +284,8 @@ Conventions:
   exists; on edit only if the student has no batch and the enrollment date changed. An edit never moves a
   student out of a batch. The toast says what happened.
 
-- `admins`: full name, email (unique, lowercased), date of birth, `created_at` (registered) and `updated_at`
+- `admins`: you can't delete your own admin record (no button on your row, `deleteAdmin` refuses it), which also keeps
+  the last admin. Full name, email (unique, lowercased), date of birth, `created_at` (registered) and `updated_at`
   (last modified). `updated_at` has no trigger: `updateAdmin` sets it with `updated_at = now()`. Admin/teacher/student roles are derived from which table holds the email.
   The list shows both timestamps in UTC; filters are name and email.
 
@@ -306,7 +308,8 @@ Conventions:
   school/event Wi-Fi puts everyone behind one public IP; at 5 per IP one shared network locked every password user out
   for ~45 min in Dec 2026). A rate-limited password step says "Too many sign-in attempts…" (not the generic error, which
   made people reset and retry). Setting a password (setup or reset link) clears that email's `email:`/`password:` limits
-  along with the lockout. Setup emails 1 per 5 min and 5 per day (counted from `password_setup_tokens`). IP = first
+  along with the lockout; a reset link also removes the user's passkeys (audit `passkeys_cleared` {by: "reset"}).
+  Malformed and rate-limited password steps skip the dummy Argon2 (their answers differ anyway). Setup emails 1 per 5 min and 5 per day (counted from `password_setup_tokens`). IP = first
   `x-forwarded-for` (trusted only behind Vercel).
 - Password rules (`lib/auth/password-rules.ts`, shared by the form and the server): 8–15 characters, a capital
   letter, a lowercase letter, a special character (not a letter, digit or space) and not a common password
