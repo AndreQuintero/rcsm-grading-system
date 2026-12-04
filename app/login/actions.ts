@@ -13,6 +13,9 @@ export type LoginState = { step: "email" | "password"; email?: string; message?:
 
 const SENT = "If this is your first sign-in, we've sent a link to your email to set your password.";
 const INVALID = "Invalid email or password.";
+// Rate limits count every email alike (unknown ones too), so naming them reveals nothing about accounts; the
+// generic INVALID here made people reset passwords and retry, which kept them blocked.
+const LIMITED = "Too many sign-in attempts. Please wait 15 minutes and try again.";
 const INACTIVE = "Your account is inactive. Please contact an administrator.";
 
 // Step 1. The answer is the same for every email (unknown, inactive, has a password, first sign-in, rate limited):
@@ -29,8 +32,8 @@ export async function submitEmail(_prev: LoginState, formData: FormData): Promis
   return { step: "password", email, message: SENT };
 }
 
-// Step 2. Unknown email, inactive account, no password yet, locked, rate limited and wrong password all give the
-// same error, each after one Argon2 verification. An account inactivated by an admin is named only after the
+// Step 2. Unknown email, inactive account, no password yet, locked and wrong password all give the same error
+// (rate limited has its own), each after one Argon2 verification. An account inactivated by an admin is named only after the
 // correct password.
 export async function submitPassword(_prev: LoginState, formData: FormData): Promise<LoginState> {
   const email = normalizeEmail(formData.get("email"));
@@ -45,7 +48,7 @@ export async function submitPassword(_prev: LoginState, formData: FormData): Pro
   if (!(await allowAttempt("password", ip, email))) {
     await verifyDummy(password);
     await audit("rate_limited", { email, ip, detail: { step: "password" } });
-    return fail;
+    return { ...fail, error: LIMITED };
   }
 
   const [u] = await sql`

@@ -311,12 +311,14 @@ const userId = async (email) => (await sql`SELECT id FROM users WHERE email = ${
     const ip14 = freshIp();
     const r14 = [];
     for (let i = 0; i < 7; i++) {
+      // the per-IP cap is 40; start the counter near it so attempts 6 and 7 cross it
+      if (i === 5) await sql`UPDATE auth_rate_limits SET count = 40 WHERE key = ${"email:ip:" + ip14}`;
       const r = await stepEmail(browser, E(`burst${i}`), ip14);
       r14.push(r);
       await r.ctx.close();
     }
     const [{ n: ipCount }] = await sql`SELECT count::int AS n FROM auth_rate_limits WHERE key = ${"email:ip:" + ip14}`;
-    assert.equal(ipCount, 7);
+    assert.equal(ipCount, 42);
     for (const r of r14) assert.equal(r.text, r14[0].text, "limited answers look the same");
     const limited = await sql`SELECT count(*)::int AS n FROM auth_audit WHERE event = 'rate_limited' AND ip = ${ip14}`;
     assert.equal(limited[0].n, 2, "attempts 6 and 7 from the same IP were limited");
@@ -342,7 +344,7 @@ const userId = async (email) => (await sql`SELECT id FROM users WHERE email = ${
     for (let i = 0; i < 5; i++) await sql`INSERT INTO auth_rate_limits (key, window_start, count) VALUES (${"password:email:" + E("lock")}, now(), 5) ON CONFLICT (key) DO UPDATE SET count = 5, window_start = now()`;
     const rl = await stepEmail(browser, E("lock"));
     await stepPassword(rl.page, PASSWORD);
-    await rl.page.getByText("Invalid email or password.").waitFor();
+    await rl.page.getByText("Too many sign-in attempts. Please wait 15 minutes and try again.").waitFor();
     assert.equal(await sessionCookie(rl.ctx), undefined);
     await rl.ctx.close();
     // after the lock and the window, the right password works and clears the failure count
@@ -351,7 +353,7 @@ const userId = async (email) => (await sql`SELECT id FROM users WHERE email = ${
     await ok14.page.waitForURL(`${B}/teacher`);
     await ok14.ctx.close();
     assert.equal((await sql`SELECT failed_login_count FROM users WHERE id = ${lockId}`)[0].failed_login_count, 0);
-    ok("14. per-IP limit after 5 (same answer), 5 wrong passwords -> 15-min lock (same message, audited), per-email limit, unlock resets the count");
+    ok("14. per-IP limit after 40 (same answer), 5 wrong passwords -> 15-min lock (same message, audited), per-email limit (own message), unlock resets the count");
 
     // ---- forgotten password: link on the login page, same answer for every email, reset email, new password works
     const fp = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": freshIp() } });

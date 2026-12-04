@@ -9,7 +9,7 @@ import { syncUserFromRoleTables } from "../lib/auth/sync";
 import { hashPassword, parsePassword, verifyPassword } from "../lib/auth/password";
 import { passwordStrength } from "../lib/auth/password-rules";
 import { checkSetupToken, consumeSetupToken, issueSetupToken, setupLink } from "../lib/auth/tokens";
-import { hit } from "../lib/auth/rate-limit";
+import { allowAttempt, hit } from "../lib/auth/rate-limit";
 import { changeActiveRole, lookupSession } from "../lib/auth/session";
 import { startFirstSignIn, startPasswordReset } from "../lib/auth/first-sign-in";
 import { changePassword, getAccount, updateAccount } from "../lib/auth/account";
@@ -229,6 +229,7 @@ const sentTo = (email: string) => (existsSync(outbox) ? readFileSync(outbox, "ut
     // ---- forgotten password: a reset link (own subject) may replace the password, once
     await sql`UPDATE password_setup_tokens SET created_at = now() - interval '2 days' WHERE user_id = ${fu.id}`;
     await sql`UPDATE users SET failed_login_count = 4, locked_until = now() + interval '10 minutes' WHERE id = ${fu.id}`;
+    await sql`INSERT INTO auth_rate_limits (key, window_start, count) VALUES (${"password:email:" + first}, now(), 9), (${"email:email:" + first}, now(), 9)`;
     assert.equal(await startPasswordReset(first), "sent");
     const resetMail = sentTo(first).at(-1);
     assert.equal(resetMail.subject, "Reset password - RCSM");
@@ -244,6 +245,7 @@ const sentTo = (email: string) => (existsSync(outbox) ? readFileSync(outbox, "ut
     assert.equal(await lookupSession(sReset), null, "resetting ends existing sessions");
     const [unlocked] = await sql`SELECT failed_login_count, locked_until FROM users WHERE id = ${fu.id}`;
     assert.deepEqual([unlocked.failed_login_count, unlocked.locked_until], [0, null], "reset clears a lockout");
+    assert.equal(await allowAttempt("password", "203.0.113.9", first), true, "setting a password clears the email's sign-in rate limits");
     assert.equal(await consumeSetupToken(resetToken, await hashPassword("Other#Pass9x")), false, "reset link is single use");
     // someone who never set a password gets the first sign-in email from this flow too; unknown emails get nothing
     const never = `never.set${D}`;
@@ -260,6 +262,13 @@ const sentTo = (email: string) => (existsSync(outbox) ? readFileSync(outbox, "ut
     await sql`UPDATE auth_rate_limits SET window_start = now() - interval '16 minutes' WHERE key = ${key}`;
     assert.equal(await hit(key), true, "new window");
     console.log("ok  14. rate limit counter: 5 per 15 minutes per key, then refused; resets after the window");
+    // one shared IP (school or event Wi-Fi): 30 people signing in is fine; 40 per 15 minutes is the cap
+    const shared = "203.0.113.77";
+    for (let i = 0; i < 30; i++) assert.equal(await allowAttempt("password", shared, `crowd${i}${D}`), true, `person ${i + 1} on the shared IP`);
+    await sql`UPDATE auth_rate_limits SET count = 40 WHERE key = ${"password:ip:" + shared}`;
+    assert.equal(await allowAttempt("password", shared, `crowd99${D}`), false, "the 41st attempt from one IP is refused");
+    await sql`DELETE FROM auth_rate_limits WHERE key LIKE ${"%203.0.113.%"}`;
+    console.log("ok  14b. one shared IP: 40 attempts per 15 minutes (per email stays 5)");
 
 
     // ---- avatar: copied once at the first password set, admin → teacher → student; independent afterwards
