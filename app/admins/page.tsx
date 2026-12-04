@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ADMIN_PAGE_SIZE, listAdmins } from "@/lib/admin";
+import { getSession } from "@/lib/auth/session";
 import { ConfirmDeleteButton } from "../ConfirmDeleteButton";
 import { EditLink } from "../EditLink";
 import { deleteAdmin } from "./actions";
@@ -49,7 +50,8 @@ async function Results({ searchParams }: { searchParams: Promise<SearchParams> }
   const email = (sp.email ?? "").trim();
   const page = Math.max(1, parseInt(sp.page ?? "1", 10) || 1);
 
-  const { admins, total } = await listAdmins({ name, email, page });
+  const [{ admins, total }, session] = await Promise.all([listAdmins({ name, email, page }), getSession()]);
+  const me = session?.email.toLowerCase();
   const pages = Math.max(1, Math.ceil(total / ADMIN_PAGE_SIZE));
 
   const pageHref = (p: number) => {
@@ -110,7 +112,7 @@ async function Results({ searchParams }: { searchParams: Promise<SearchParams> }
                 <TableCell className="pr-4">
                   <div className="flex justify-end gap-1">
                     <EditLink href={`/admins/${a.id}/edit`} label={`Edit ${a.full_name}`} />
-                    <ConfirmDeleteButton action={deleteAdmin.bind(null, a.id)} name={a.full_name} noun="admin" />
+                    {a.email.toLowerCase() !== me && <ConfirmDeleteButton action={deleteAdmin.bind(null, a.id)} name={a.full_name} noun="admin" />}
                   </div>
                 </TableCell>
               </TableRow>
