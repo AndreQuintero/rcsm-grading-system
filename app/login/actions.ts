@@ -33,20 +33,18 @@ export async function submitEmail(_prev: LoginState, formData: FormData): Promis
 }
 
 // Step 2. Unknown email, inactive account, no password yet, locked and wrong password all give the same error
-// (rate limited has its own), each after one Argon2 verification. An account inactivated by an admin is named only after the
+// (rate limited has its own), each after one Argon2 verification (malformed and rate-limited requests skip it). An account inactivated by an admin is named only after the
 // correct password.
 export async function submitPassword(_prev: LoginState, formData: FormData): Promise<LoginState> {
   const email = normalizeEmail(formData.get("email"));
   const password = String(formData.get("password") ?? "");
   const fail: LoginState = { step: "password", email, error: INVALID };
-  if (!isEmail(email) || !password || password.length > LOGIN_PASSWORD_MAX) {
-    await verifyDummy(password.slice(0, LOGIN_PASSWORD_MAX));
-    return fail;
-  }
+  // no Argon2 on these two early rejects (security audit): their answers already differ (malformed / rate limited),
+  // so equal timing hides nothing, and skipping it keeps a flood of attempts cheap
+  if (!isEmail(email) || !password || password.length > LOGIN_PASSWORD_MAX) return fail;
 
   const ip = await clientIp();
   if (!(await allowAttempt("password", ip, email))) {
-    await verifyDummy(password);
     await audit("rate_limited", { email, ip, detail: { step: "password" } });
     return { ...fail, error: LIMITED };
   }

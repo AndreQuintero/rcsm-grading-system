@@ -49,11 +49,31 @@ export async function updateMeeting(teacherId: number, id: number, m: MeetingInp
     WHERE id = ${id} AND teacher_id = ${teacherId} RETURNING id`).length > 0;
 }
 
-// Its marks are removed too (cascade).
+// Its marks and assignments are removed too (cascade). Refused while it holds marks or assignments of a subject the
+// teacher no longer teaches in that semester: those are shared with the subject's other teachers (security audit).
 export async function deleteMeeting(teacherId: number, id: number): Promise<boolean> {
-  const [m] = await sql`DELETE FROM class_meetings WHERE id = ${id} AND teacher_id = ${teacherId} RETURNING academic_semester_id`;
+  const [m] = await sql`DELETE FROM class_meetings m WHERE id = ${id} AND teacher_id = ${teacherId}
+    AND NOT EXISTS (
+      SELECT 1 FROM (SELECT subject_id FROM assignments WHERE meeting_id = m.id
+                     UNION SELECT subject_id FROM class_meeting_marks WHERE meeting_id = m.id) x
+      WHERE NOT EXISTS (SELECT 1 FROM academic_semester_teacher_subjects ts
+                        WHERE ts.academic_semester_id = m.academic_semester_id AND ts.teacher_id = m.teacher_id AND ts.subject_id = x.subject_id))
+    RETURNING academic_semester_id`;
   if (m) await syncGrades(m.academic_semester_id as number);
   return Boolean(m);
+}
+
+// Subjects whose marks or assignments sit in this meeting although its teacher no longer teaches them that semester
+// (the reason deleteMeeting refuses it), by name.
+export async function meetingLockedSubjects(teacherId: number, id: number): Promise<string[]> {
+  const rows = await sql`SELECT DISTINCT s.name FROM class_meetings m
+    JOIN (SELECT meeting_id, subject_id FROM assignments UNION SELECT meeting_id, subject_id FROM class_meeting_marks) x ON x.meeting_id = m.id
+    JOIN subjects s ON s.id = x.subject_id
+    WHERE m.id = ${id} AND m.teacher_id = ${teacherId}
+      AND NOT EXISTS (SELECT 1 FROM academic_semester_teacher_subjects ts
+                      WHERE ts.academic_semester_id = m.academic_semester_id AND ts.teacher_id = m.teacher_id AND ts.subject_id = x.subject_id)
+    ORDER BY s.name`;
+  return rows.map((r) => r.name as string);
 }
 
 export type MeetingStudent = { id: number; name: string; status: string; hasPhoto: boolean; batch: string; marks: Marks };

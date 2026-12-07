@@ -34,12 +34,12 @@ app/
                         same-site link clicks (capture phase: <Link> preventDefaults), GET form submits, forms with
                         `data-navigates` (switch role, sign out) and startNavigationProgress() (router.push/replace callers);
                         ends when the address changed AND no `data-slot="skeleton"` is left (PPR shows the shell at once); 10 s cap
-  SiteHeader.tsx        charcoal sidebar nav (Teachers, Subjects, Students, Student records, Batches, Semesters, Admins, Users); active link via usePathname in Suspense;
+  SiteHeader.tsx        charcoal sidebar nav (Teachers, Subjects, Students, Student records, Rankings, Pending work, Batches, Semesters, Admins, Users); active link via usePathname in Suspense;
                         below md a top bar with a burger: MobileMenu (components/ui/sheet, slides in from the right) shows the
                         same SessionNav pieces (account card, links, switch role, sign out) and closes on navigation;
                         the session menu is hidden on the public sign-in pages (HideOnPublicPages, PUBLIC_PATHS in lib/auth/roles.ts,
                         shared with the proxy) because the root layout stays mounted when an expired session redirects to /login
-  ConfirmDeleteButton   trash icon + AlertDialog; takes a bound server action (+ optional note)
+  ConfirmDeleteButton   trash icon + AlertDialog; takes a bound server action (+ optional note); an action returning { error } shows it as an error toast
   EditLink              pencil icon link with tooltip
   SearchSelect          single-choice select you can type into: `name` → hidden input (Student records batch filter),
                         `onPick` → an action that resets (semester form "Add a teacher…")
@@ -78,6 +78,13 @@ app/
                         student's subject totals (as the dashboard Top students), inactive left out; rows link to the record of the
                         semester shown, else /student-records/<id>/all; no grades → get-things-done empty state (lib/rankings.ts:
                         `rankings({ semesterId } | { batchIds })`, `rankingBatches`)
+  pending-work/         admin "Pending work" (menu item after Rankings): SemesterSelect (?semester=, default pickDefault) + hero
+                        (get-things-done Lottie, stats: teachers, subjects, pending items, all caught up); one panel per teacher of the
+                        semester (avatar, name, email, age, subject count, "n pending items" / "All caught up"; most pending first, then
+                        name) with a card per subject (fully graded bar + the teacher-home items: no batch → link to Assign batches, the
+                        teacher's weekly meetings missing marks, students missing final grades by type); no semester / no teachers →
+                        calendar-booking empty state (lib/pending-work.ts `semesterPending`: semesterDetail + teacherSubjects +
+                        meetingPending + subjectGrading/homeSummary; final grades are shared, so they show under each teacher of the subject)
   users/                 admin view of sign-in accounts (users table): list (username/email/status filters; status = USER_STATUS_SQL, isUserStatus) + [id] details; no register/
                         edit/delete — only Inactivate/Reactivate (ActiveToggle, AlertDialog + toast; not for your own account) and, when the user
                         has passkeys, "Remove biometric devices" (ClearPasskeysButton → clearUserPasskeys; details row "Biometric sign-in")
@@ -252,7 +259,8 @@ Conventions:
   meeting's assignments of the subject (`class_meeting_marks.assignments` is unused). Attendance % = (present + late) / (present + late + absent),
   excused left out (`meetingSummary` in lib/class-work-shared.ts). Deleting a meeting (its marks and
   assignments) or semester cascades. Attendance is saved per meeting + subject (`saveAttendance`: upsert for the students the subject grades, blank clears,
-  other marks of the row kept); participation score + `participation_comment` (migration 022, ≤ 2000) likewise
+  other marks of the row kept); a meeting can't be deleted while it holds marks or assignments of a subject its
+  teacher no longer teaches that semester (shared work; `deleteMeeting`; the list toasts why, naming the subjects: `meetingLockedSubjects`); participation score + `participation_comment` (migration 022, ≤ 2000) likewise
   (`saveParticipation`: the listed students' row values are replaced, attendance kept).
 - **Score records**: a teacher's students = in a batch bound to one of their (semester, subject), or graded in one
   (inactive included; a later unbinding keeps graded students listed). The record's gauge counts 25 possible points per
@@ -276,7 +284,8 @@ Conventions:
   exists; on edit only if the student has no batch and the enrollment date changed. An edit never moves a
   student out of a batch. The toast says what happened.
 
-- `admins`: full name, email (unique, lowercased), date of birth, `created_at` (registered) and `updated_at`
+- `admins`: you can't delete your own admin record (no button on your row, `deleteAdmin` refuses it), which also keeps
+  the last admin. Full name, email (unique, lowercased), date of birth, `created_at` (registered) and `updated_at`
   (last modified). `updated_at` has no trigger: `updateAdmin` sets it with `updated_at = now()`. Admin/teacher/student roles are derived from which table holds the email.
   The list shows both timestamps in UTC; filters are name and email.
 
@@ -299,7 +308,8 @@ Conventions:
   school/event Wi-Fi puts everyone behind one public IP; at 5 per IP one shared network locked every password user out
   for ~45 min in Dec 2026). A rate-limited password step says "Too many sign-in attempts…" (not the generic error, which
   made people reset and retry). Setting a password (setup or reset link) clears that email's `email:`/`password:` limits
-  along with the lockout. Setup emails 1 per 5 min and 5 per day (counted from `password_setup_tokens`). IP = first
+  along with the lockout; a reset link also removes the user's passkeys (audit `passkeys_cleared` {by: "reset"}).
+  Malformed and rate-limited password steps skip the dummy Argon2 (their answers differ anyway). Setup emails 1 per 5 min and 5 per day (counted from `password_setup_tokens`). IP = first
   `x-forwarded-for` (trusted only behind Vercel).
 - Password rules (`lib/auth/password-rules.ts`, shared by the form and the server): 8–15 characters, a capital
   letter, a lowercase letter, a special character (not a letter, digit or space) and not a common password
@@ -348,7 +358,7 @@ Node's `fetch` (used by the Neon driver) needs the proxy flags here; Vercel does
 NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt npx --yes tsx scripts/batches.test.ts
 ```
 
-Same prefix for `rankings`, `final-grades`, `exams`, `class-work`, `passkeys`, `assignments`, `student-records`, `gradings`, `dashboard`, `students`, `teachers`, `subjects`, `batches`, `academic-semesters`, `admins`, `users`, `auth` tests and for `scripts/migrate.ts db/migrations/<file>.sql`.
+Same prefix for `pending-work`, `rankings`, `final-grades`, `exams`, `class-work`, `passkeys`, `assignments`, `student-records`, `gradings`, `dashboard`, `students`, `teachers`, `subjects`, `batches`, `academic-semesters`, `admins`, `users`, `auth` tests and for `scripts/migrate.ts db/migrations/<file>.sql`.
 The sign-in browser test starts its own `next start` (run `npm run build` first; emails go to a local outbox file):
 
 ```bash

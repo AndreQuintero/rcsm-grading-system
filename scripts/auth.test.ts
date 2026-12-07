@@ -238,7 +238,10 @@ const sentTo = (email: string) => (existsSync(outbox) ? readFileSync(outbox, "ut
     assert.equal((await sql`SELECT purpose FROM password_setup_tokens WHERE id = ${Number(resetToken.split(".")[0])}`)[0].purpose, "reset");
     assert.equal(await startPasswordReset(first), "none", "same 5-minute cooldown as first sign-in emails");
     const sReset = await newSession(fu.id, "admin");
+    await sql`INSERT INTO user_passkeys (id, user_id, public_key, device_hash, label) VALUES ('authtest-key', ${fu.id}, '\\x00', 'x', 'Test')`;
     assert.equal(await consumeSetupToken(resetToken, await hashPassword("New#Pass9x")), true);
+    assert.equal((await sql`SELECT count(*)::int AS n FROM user_passkeys WHERE user_id = ${fu.id}`)[0].n, 0, "a reset removes passkeys");
+    assert.deepEqual((await sql`SELECT detail FROM auth_audit WHERE user_id = ${fu.id} AND event = 'passkeys_cleared'`)[0].detail, { by: "reset", count: 1 });
     const afterReset = await user(first);
     assert.equal(await verifyPassword(afterReset.password_hash, "New#Pass9x"), true);
     assert.equal(await verifyPassword(afterReset.password_hash, "correct horse battery staple"), false, "old password gone");
