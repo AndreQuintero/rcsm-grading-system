@@ -253,8 +253,9 @@ export async function unbindBatch(semesterId: number, subjectId: number, batchId
 // Saves a student's final grades + comment, only for a student the subject grades (same rule as studentGrading);
 // false otherwise. A grade left blank, or equal to the worked-out semester average, follows the average (and keeps
 // following it as class work changes); any other value is the teacher's own and is kept (its type goes into `edited`).
+// keepComment: leave the stored comment as it is (the admin grade table has no comment field).
 export async function saveGrades(
-  semesterId: number, subjectId: number, studentId: number, userId: number | null, g: Grades & { comment: string | null },
+  semesterId: number, subjectId: number, studentId: number, userId: number | null, g: Grades & { comment: string | null }, keepComment = false,
 ): Promise<boolean> {
   const keys = ["attendance", "assignments", "participation", "exams"];
   const own = (k: string) => `CASE WHEN EXCLUDED.${k} IS NOT NULL AND EXCLUDED.${k} IS DISTINCT FROM grades.${k}_avg THEN '${k}' END`;
@@ -269,7 +270,7 @@ export async function saveGrades(
      ON CONFLICT (academic_semester_id, subject_id, student_id) DO UPDATE SET
        ${keys.map(final).join(", ")},
        edited = ${list(keys.map(own))},
-       comment = EXCLUDED.comment, updated_by = EXCLUDED.updated_by, updated_at = now()
+       comment = ${keepComment ? "grades.comment" : "EXCLUDED.comment"}, updated_by = EXCLUDED.updated_by, updated_at = now()
      RETURNING student_id`,
     [semesterId, subjectId, studentId, g.attendance, g.assignments, g.participation, g.exams, g.comment, userId],
   );
