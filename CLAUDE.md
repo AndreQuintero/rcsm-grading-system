@@ -26,7 +26,8 @@ app/
                         Sheet drawer with that semester's subjects), one panel per batch (non-inactive students, each linking to
                         /student-records/<id>/<semester>), then "Top students" last (top 5 + ties by average total per subject,
                         dense places 1st/1st/2nd, inactive left out; semesterRanking + rankStudents in lib/dashboard.ts), empty state;
-                        client bits in app/_dashboard/ (SemesterSelect = shadcn Select pill, TeacherList, Avatar)
+                        client bits in app/_dashboard/ (SemesterSelect = dark pill + own listbox with a search box: every typed word must
+                        appear in the label, matchChoices; arrows/Enter/Escape, click outside closes; TeacherList, Avatar)
   layout.tsx            root shell: NavigationProgress, SiteHeader sidebar + content, TooltipProvider, Toaster (light, top-right),
                         EnableBiometricsPrompt (one-time "Sign in faster next time?" offer after a password sign-in)
   biometrics.ts         browser side of biometric sign-in: biometricsAvailable (platform authenticator check), enrollThisDevice
