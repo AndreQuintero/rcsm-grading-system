@@ -92,7 +92,7 @@ app/
                         FinalGradesForm: one row per graded student, 4 grades 0–25 (blank = follow the average, hint "avg X") + Total / 100
                         (computed; typing only the total splits it equally, leftover cents to the first grades: splitTotal in grading-shared);
                         saves only changed rows via saveGrades(…, keepComment = true). class-work/[sem]/[teacher]/[subject] = the teacher's
-                        weeks of the subject (teacherMeetings) + "Register a new week" (insertMeeting under that teacher); [meetingId] = WeekForm:
+                        weeks of the subject (teacherMeetings; a week with pending marks (meetingPending) gets an amber warning icon + "Pending grades: …") + "Register a new week" (insertMeeting under that teacher); [meetingId] = WeekForm:
                         attendance radios, "Assignments & activities" score and participation 0–100 per student. The admin never registers an
                         assignment: the first score creates a generic one for the week ("Assignments and activities", 100 points, dated on the
                         meeting; genericAssignment/saveGenericScores in lib/admin-grading.ts), later saves reuse it. Actions in gradings/actions.ts
