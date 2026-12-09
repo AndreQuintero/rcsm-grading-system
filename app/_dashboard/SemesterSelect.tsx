@@ -27,6 +27,7 @@ export function SemesterSelect({ choices, value, basePath = "/", pathTemplate, k
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  const [alignRight, setAlignRight] = useState(true);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -39,6 +40,9 @@ export function SemesterSelect({ choices, value, basePath = "/", pathTemplate, k
   const show = () => {
     setQuery("");
     setActive(Math.max(0, choices.findIndex((c) => c === selected)));
+    // open toward the side with room: a pill on the right half of the screen grows leftwards, else rightwards
+    const r = triggerRef.current?.getBoundingClientRect();
+    setAlignRight(!r || r.left + r.width / 2 > window.innerWidth / 2);
     setOpen(true);
   };
   const close = (refocus = false) => {
@@ -83,7 +87,7 @@ export function SemesterSelect({ choices, value, basePath = "/", pathTemplate, k
   };
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className="relative w-fit max-w-full">
       <button
         ref={triggerRef}
         type="button"
@@ -107,7 +111,7 @@ export function SemesterSelect({ choices, value, basePath = "/", pathTemplate, k
         <ChevronDown className={cn("size-4 text-white/70 transition-transform", open && "rotate-180")} aria-hidden="true" />
       </button>
       {open && (
-        <div className="absolute top-full right-0 z-50 mt-1.5 w-max max-w-[calc(100vw-2rem)] min-w-64 rounded-2xl bg-popover p-1.5 text-popover-foreground shadow-xl ring-1 ring-foreground/10 animate-in fade-in-0 zoom-in-95">
+        <div className={cn("absolute top-full z-50 mt-1.5 w-max max-w-[calc(100vw-2rem)] min-w-64 rounded-2xl bg-popover p-1.5 text-popover-foreground shadow-xl ring-1 ring-foreground/10 animate-in fade-in-0 zoom-in-95", alignRight ? "right-0" : "left-0")}>
           <div className="relative mb-1">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <input
