@@ -103,6 +103,7 @@ export function SemesterSelect({ choices, value, basePath = "/", pathTemplate, k
           {pending ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Icon className="size-4" aria-hidden="true" />}
         </span>
         <span className="truncate">{selected?.label}</span>
+        {selected?.current && <span className="rounded-full bg-success/12 px-2 py-0.5 text-xs font-medium text-success">Now</span>}
         <ChevronDown className={cn("size-4 text-white/70 transition-transform", open && "rotate-180")} aria-hidden="true" />
       </button>
       {open && (
