@@ -86,28 +86,28 @@ const cleanup = async () => {
     assert.equal(bad.values?.firstName, " Grace ");
     assert.ok(bad.errors?.enrollmentDate);
 
-    // the batch period an enrollment date falls in: 1st semester June-December, 2nd January-May
+    // the batch period an enrollment date falls in: 1st semester January-May, 2nd June-December
     assert.deepEqual(
       ["2024-08-01", "2024-06-01", "2024-12-31", "2025-01-01", "2025-05-31", "2025-03-10"].map(batchPeriod),
       [
-        { year: 2024, semester: 1 }, { year: 2024, semester: 1 }, { year: 2024, semester: 1 },
-        { year: 2025, semester: 2 }, { year: 2025, semester: 2 }, { year: 2025, semester: 2 },
+        { year: 2024, semester: 2 }, { year: 2024, semester: 2 }, { year: 2024, semester: 2 },
+        { year: 2025, semester: 1 }, { year: 2025, semester: 1 }, { year: 2025, semester: 1 },
       ],
     );
 
     // automatic batch on registration
     const mk = (n: number, year: number, semester: number) =>
       sql`INSERT INTO batches (number, year, semester) VALUES (${n}, ${year}, ${semester}) RETURNING id`.then((r) => r[0].id as number);
-    const [first, second] = [await mk(850, 2090, 1), await mk(851, 2090, 2)];
+    const [first, second] = [await mk(850, 2090, 2), await mk(851, 2090, 1)];
     const reg = (last: string, status: string, enrollmentDate: string) =>
       insertStudent(fd({ ...base, firstName: "Auto", lastName: `TestStu ${last}`, status, enrollmentDate }));
     const batchOf = async (last: string) => (await sql`SELECT batch_id FROM students WHERE last_name = ${`TestStu ${last}`}`)[0].batch_id;
 
-    let r = await reg("Aug", "full_time", "2090-08-01"); // June-December -> 1st semester
-    assert.equal(r.message, "Registered Auto TestStu Aug. Added to the 850th batch, 2090 – 1st semester.");
+    let r = await reg("Aug", "full_time", "2090-08-01"); // June-December -> 2nd semester
+    assert.equal(r.message, "Registered Auto TestStu Aug. Added to the 850th batch, 2090 – 2nd semester.");
     assert.equal(await batchOf("Aug"), first);
-    r = await reg("Mar", "audit", "2090-03-10"); // January-May -> 2nd semester
-    assert.equal(r.message, "Registered Auto TestStu Mar. Added to the 851st batch, 2090 – 2nd semester.");
+    r = await reg("Mar", "audit", "2090-03-10"); // January-May -> 1st semester
+    assert.equal(r.message, "Registered Auto TestStu Mar. Added to the 851st batch, 2090 – 1st semester.");
     assert.equal(await batchOf("Mar"), second);
     await reg("Dec31", "audit", "2090-12-31");
     await reg("Jan1", "audit", "2090-01-01");
@@ -115,16 +115,16 @@ const cleanup = async () => {
 
     // inactive students are batched too, so a batch keeps its history
     r = await reg("Idle", "inactive", "2090-08-01");
-    assert.equal(r.message, "Registered Auto TestStu Idle. Added to the 850th batch, 2090 – 1st semester.");
+    assert.equal(r.message, "Registered Auto TestStu Idle. Added to the 850th batch, 2090 – 2nd semester.");
     assert.equal(await batchOf("Idle"), first);
 
     // no batch for that year: registered without one, and the message says why
     r = await reg("NoBatch", "full_time", "2093-08-01");
-    assert.equal(r.message, "Registered Auto TestStu NoBatch. No batch exists for 2093 – 1st semester yet, so none was assigned.");
+    assert.equal(r.message, "Registered Auto TestStu NoBatch. No batch exists for 2093 – 2nd semester yet, so none was assigned.");
     assert.equal(await batchOf("NoBatch"), null);
     // the semester has to match too: 2091 has no batch for either semester
     r = await reg("Wrong", "full_time", "2091-02-01");
-    assert.match(r.message ?? "", /No batch exists for 2091 – 2nd semester/);
+    assert.match(r.message ?? "", /No batch exists for 2091 – 1st semester/);
 
     // a student left without a batch can still be added later (a year and semester has at most one batch)
     const [later] = await sql`SELECT id FROM students WHERE last_name = 'TestStu NoBatch'`;

@@ -24,7 +24,7 @@ const cleanup = async () => {
     const [a1] = await sql`INSERT INTO academic_semesters (year, semester) VALUES (2091, 1) RETURNING id`;
     const [a2] = await sql`INSERT INTO academic_semesters (year, semester) VALUES (2092, 1) RETURNING id`;
     const [a3] = await sql`INSERT INTO academic_semesters (year, semester) VALUES (2093, 1) RETURNING id`;
-    const [a4] = await sql`INSERT INTO academic_semesters (year, semester) VALUES (2092, 2) RETURNING id`; // Jan–May 2092: before a2
+    const [a4] = await sql`INSERT INTO academic_semesters (year, semester) VALUES (2092, 2) RETURNING id`; // Jun–Dec 2092: after a2
     const [a5] = await sql`INSERT INTO academic_semesters (year, semester) VALUES (2094, 1) RETURNING id`; // no batches
     await sql`INSERT INTO academic_semester_batches VALUES (${a1.id}, ${b1.id}), (${a1.id}, ${b2.id}), (${a2.id}, ${b1.id}), (${a3.id}, ${b1.id})`;
     await sql`INSERT INTO grades (academic_semester_id, subject_id, student_id, attendance, assignments, participation, exams) VALUES
