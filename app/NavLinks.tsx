@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, CalendarRange, ChartColumn, ClipboardCheck, ClipboardList, GraduationCap, Home, Layers, NotebookPen, ShieldCheck, Trophy, UserCog, Users } from "lucide-react";
+import { BookOpen, CalendarRange, ChartColumn, ClipboardCheck, ClipboardList, GraduationCap, Home, Layers, NotebookPen, ShieldCheck, Trophy, UserCog, Users, ClipboardPen } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,7 @@ const ADMIN_NAV = [
   { href: "/student-records", label: "Student records", icon: ChartColumn },
   { href: "/rankings", label: "Rankings", icon: Trophy },
   { href: "/pending-work", label: "Pending work", icon: ClipboardList },
+  { href: "/gradings", label: "Gradings", icon: ClipboardPen },
   { href: "/batches", label: "Batches", icon: Layers },
   { href: "/academic-semesters", label: "Semesters", icon: CalendarRange },
   { href: "/admins", label: "Admins", icon: ShieldCheck },

@@ -35,7 +35,7 @@ app/
                         same-site link clicks (capture phase: <Link> preventDefaults), GET form submits, forms with
                         `data-navigates` (switch role, sign out) and startNavigationProgress() (router.push/replace callers);
                         ends when the address changed AND no `data-slot="skeleton"` is left (PPR shows the shell at once); 10 s cap
-  SiteHeader.tsx        charcoal sidebar nav (Teachers, Subjects, Students, Student records, Rankings, Pending work, Batches, Semesters, Admins, Users); active link via usePathname in Suspense;
+  SiteHeader.tsx        charcoal sidebar nav (Teachers, Subjects, Students, Student records, Rankings, Pending work, Gradings, Batches, Semesters, Admins, Users); active link via usePathname in Suspense;
                         below md a top bar with a burger: MobileMenu (components/ui/sheet, slides in from the right) shows the
                         same SessionNav pieces (account card, links, switch role, sign out) and closes on navigation;
                         the session menu is hidden on the public sign-in pages (HideOnPublicPages, PUBLIC_PATHS in lib/auth/roles.ts,
@@ -86,6 +86,17 @@ app/
                         teacher's weekly meetings missing marks, students missing final grades by type); no semester / no teachers →
                         calendar-booking empty state (lib/pending-work.ts `semesterPending`: semesterDetail + teacherSubjects +
                         meetingPending + subjectGrading/homeSummary; final grades are shared, so they show under each teacher of the subject)
+  gradings/             admin "Gradings" (menu item after Pending work): admins type in grades teachers hand in on paper. page.tsx =
+                        chooser ("Final gradings" / "Weekly grades"); final/ and class-work/ = SemesterSelect + one panel per teacher of
+                        the semester with their subject cards (SemesterTeachers.tsx). final/[semesterId]/[subjectId] = batches, GradeAverages,
+                        FinalGradesForm: one row per graded student, 4 grades 0–25 (blank = follow the average, hint "avg X") + Total / 100
+                        (computed; typing only the total splits it equally, leftover cents to the first grades: splitTotal in grading-shared);
+                        saves only changed rows via saveGrades(…, keepComment = true). class-work/[sem]/[teacher]/[subject] = the teacher's
+                        weeks of the subject (teacherMeetings; a week with pending marks (meetingPending) gets an amber warning icon + "Pending grades: …") + "Register a new week" (insertMeeting under that teacher); [meetingId] = WeekForm:
+                        attendance radios, "Assignments & activities" score and participation 0–100 per student. The admin never registers an
+                        assignment: the first score creates a generic one for the week ("Assignments and activities", 100 points, dated on the
+                        meeting; genericAssignment/saveGenericScores in lib/admin-grading.ts), later saves reuse it. Actions in gradings/actions.ts
+                        (requireRole admin + subjectInSemester / teaches + own meeting)
   users/                 admin view of sign-in accounts (users table): list (username/email/status filters; status = USER_STATUS_SQL, isUserStatus) + [id] details; no register/
                         edit/delete — only Inactivate/Reactivate (ActiveToggle, AlertDialog + toast; not for your own account) and, when the user
                         has passkeys, "Remove biometric devices" (ClearPasskeysButton → clearUserPasskeys; details row "Biometric sign-in")
@@ -359,7 +370,7 @@ Node's `fetch` (used by the Neon driver) needs the proxy flags here; Vercel does
 NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt npx --yes tsx scripts/batches.test.ts
 ```
 
-Same prefix for `pending-work`, `rankings`, `final-grades`, `exams`, `class-work`, `passkeys`, `assignments`, `student-records`, `gradings`, `dashboard`, `students`, `teachers`, `subjects`, `batches`, `academic-semesters`, `admins`, `users`, `auth` tests and for `scripts/migrate.ts db/migrations/<file>.sql`.
+Same prefix for `admin-grading`, `pending-work`, `rankings`, `final-grades`, `exams`, `class-work`, `passkeys`, `assignments`, `student-records`, `gradings`, `dashboard`, `students`, `teachers`, `subjects`, `batches`, `academic-semesters`, `admins`, `users`, `auth` tests and for `scripts/migrate.ts db/migrations/<file>.sql`.
 The sign-in browser test starts its own `next start` (run `npm run build` first; emails go to a local outbox file):
 
 ```bash
