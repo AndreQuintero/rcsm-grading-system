@@ -5,8 +5,8 @@ import { USER_STATUS_SQL } from "@/lib/user";
 
 export type SemesterChoice = { id: number; year: number; semester: number };
 
-// Time order of a period: the 2nd semester (January–May) comes before the 1st (June–December) of the same year.
-export const periodKey = (p: { year: number; semester: number }) => p.year * 2 + (p.semester === 1 ? 1 : 0);
+// Time order of a period: the 1st semester (January–May) comes before the 2nd (June–December) of the same year.
+export const periodKey = (p: { year: number; semester: number }) => p.year * 2 + p.semester - 1;
 
 // The semester running today; else the latest one that has started; else (all in the future) the nearest one.
 export function pickDefault(choices: SemesterChoice[], today = todayIso()): SemesterChoice | null {

@@ -22,7 +22,7 @@ check `node_modules/next/dist/docs/` before using a Next API you are unsure of.
 app/
   page.tsx              admin dashboard (`/`): hero (student count + status bar, Lottie), stat row (teachers, subjects, admins,
                         active users), semester picker (?semester=id; default = running today, else latest started, else nearest
-                        future — `pickDefault` in lib/dashboard.ts, 2nd semester Jan–May precedes 1st Jun–Dec), teachers (bottom
+                        future — `pickDefault` in lib/dashboard.ts, 1st semester Jan–May precedes 2nd Jun–Dec), teachers (bottom
                         Sheet drawer with that semester's subjects), one panel per batch (non-inactive students, each linking to
                         /student-records/<id>/<semester>), then "Top students" last (top 5 + ties by average total per subject,
                         dense places 1st/1st/2nd, inactive left out; semesterRanking + rankStudents in lib/dashboard.ts), empty state;
@@ -280,8 +280,8 @@ Conventions:
 - Batch form offers students with no batch (any status) plus, when editing, the batch's own members.
   Create/update batch is all-or-nothing (division-by-zero guard → code 22012 if a chosen student was taken).
   Deleting a batch keeps its students and frees them.
-- **Automatic batch** (`batchPeriod` in `lib/batch.ts`): 1st semester = June–December, 2nd = January–May, in
-  the enrollment date's own calendar year. On registration the student joins the matching batch if one
+- **Automatic batch** (`batchPeriod` in `lib/batch.ts`): 1st semester = January–May, 2nd = June–December, in
+  the enrollment date's own calendar year (inverted in Dec 2026, migration 028 swapped the stored numbers). On registration the student joins the matching batch if one
   exists; on edit only if the student has no batch and the enrollment date changed. An edit never moves a
   student out of a batch. The toast says what happened.
 
@@ -398,7 +398,8 @@ semester), 006 admins, 007 auth (users, user_roles, tokens, sessions, rate limit
 `scripts/backfill-users.ts`), 008 token purpose (setup | reset), 009 admin/teacher photos, 010 users.photo (avatar), 011 users.disabled_at (admin block), 012 academic semesters, 013 drop teacher_subjects (applied after
 the deploy that stopped reading it), 014 gradings (subject_batches, grades), 015 delete accounts whose email is in no role table, 016 new grade columns (attendance, assignments, exams), 017 drop the old grade columns (midterm, presence, final_exam;
 it also deleted the 9 old-type grade rows). 016b-clear-old-grades.sql was never run and is obsolete: it reads the dropped
-columns and would fail. 018 assignments (assignments, assignment_scores), 019 passkeys (user_passkeys, webauthn_challenges, sessions.method), 020 class work (class_meetings, class_meeting_marks), 021 assignments.meeting_id (deleted the 4 existing assignments), 022 class_meeting_marks.participation_comment, 023 assignment_scores.comment (score nullable, score-or-comment check), 024 exams (exams, exam_scores), 025 grades columns → numeric(5,2), 026 grades *_avg + edited (teacher overrides), 027 subjects.credit_hours. A migration that removes something production code still reads must wait
+columns and would fail. 018 assignments (assignments, assignment_scores), 019 passkeys (user_passkeys, webauthn_challenges, sessions.method), 020 class work (class_meetings, class_meeting_marks), 021 assignments.meeting_id (deleted the 4 existing assignments), 022 class_meeting_marks.participation_comment, 023 assignment_scores.comment (score nullable, score-or-comment check), 024 exams (exams, exam_scores), 025 grades columns → numeric(5,2), 026 grades *_avg + edited (teacher overrides), 027 subjects.credit_hours, 028 swap semester numbers 1↔2 on batches and
+academic_semesters (the 1st semester became Jan–May; applied after the deploy of the new rule). A migration that removes something production code still reads must wait
 for that code's deploy, since the database is shared. Production uses the same database, so a migration is live immediately — note it in the PR.
 
 ## Git, PRs and deployment
