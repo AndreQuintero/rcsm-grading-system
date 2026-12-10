@@ -61,7 +61,7 @@ async function Rankings({ searchParams }: { searchParams: Promise<SearchParams> 
 
   return (
     <main className="flex flex-col gap-8">
-      <section aria-labelledby="rankings" className={cn(panel, "overflow-hidden")}>
+      <section aria-labelledby="rankings" className={panel}>
         <div className="grid items-center gap-6 px-6 pt-8 pb-6 sm:px-10 md:grid-cols-[1fr_auto]">
           <div className="min-w-0">
             <h1 id="rankings" className="font-heading text-2xl font-bold sm:text-3xl">Rankings</h1>
@@ -98,7 +98,7 @@ async function Rankings({ searchParams }: { searchParams: Promise<SearchParams> 
           </div>
           <LottiePlayer name="data-analysis" className="hidden size-64 md:block lg:size-72" />
         </div>
-        <dl className="grid border-t border-border/70 sm:grid-cols-3">
+        <dl className="grid overflow-hidden rounded-b-[1.75rem] border-t border-border/70 sm:grid-cols-3">
           {stats.map((s, i) => (
             <div key={s.label} className={cn("flex flex-col gap-3 border-border/70 px-6 py-6 sm:px-8", i < 2 && "border-b sm:border-r sm:border-b-0")}>
               <dt className="flex items-center gap-2.5 text-sm text-muted-foreground">
