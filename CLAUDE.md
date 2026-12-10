@@ -28,6 +28,9 @@ app/
                         dense places 1st/1st/2nd, inactive left out; semesterRanking + rankStudents in lib/dashboard.ts), empty state;
                         client bits in app/_dashboard/ (SemesterSelect = dark pill + own listbox with a search box: every typed word must
                         appear in the label, matchChoices; arrows/Enter/Escape, click outside closes; TeacherList, Avatar)
+  not-found.tsx         branded 404 (unknown URLs + every notFound()): empty-state card with the page-not-found Lottie, "Go to home" → / (the proxy
+                        sends teachers/students to their own home); signed-out visitors get /login first, and a non-admin outside their
+                        area gets the proxy's plain 403
   layout.tsx            root shell: NavigationProgress, SiteHeader sidebar + content, TooltipProvider, Toaster (light, top-right),
                         EnableBiometricsPrompt (one-time "Sign in faster next time?" offer after a password sign-in)
   biometrics.ts         browser side of biometric sign-in: biometricsAvailable (platform authenticator check), enrollThisDevice
