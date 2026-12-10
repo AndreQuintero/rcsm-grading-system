@@ -11,6 +11,7 @@ import { periodLabel } from "@/lib/academic-semester";
 import { assignmentMeetings, assignmentStudents, assignmentSubject, meetingLabel } from "@/lib/assignment";
 import { todayIso } from "@/lib/dates";
 import { requireTeacher, teaches } from "@/lib/grading";
+import { FreshOnReturn } from "@/components/fresh-on-return";
 import { AssignmentForm } from "./AssignmentForm";
 
 type Params = { semesterId: string; subjectId: string };
@@ -52,7 +53,7 @@ async function Register({ params, searchParams }: { params: Promise<Params>; sea
       ) : own.length === 0 ? (
         <NoMeeting semesterId={semesterId} subject={head.subject} period={periodLabel(head.period)} />
       ) : (
-        <AssignmentForm
+        <FreshOnReturn><AssignmentForm
           semesterId={semesterId}
           subjectId={subjectId}
           students={students}
@@ -60,7 +61,7 @@ async function Register({ params, searchParams }: { params: Promise<Params>; sea
           fixedMeeting={picked && { id: picked.id, label: meetingLabel(picked, true), note: "This assignment belongs to the weekly meeting you came from." }}
           initial={{ dueOn: picked?.heldOn ?? todayIso(), meetingId: picked ? String(picked.id) : "" }}
           returnTo={list}
-        />
+        /></FreshOnReturn>
       )}
     </main>
   );
