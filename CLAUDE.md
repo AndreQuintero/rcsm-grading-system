@@ -60,7 +60,7 @@ app/
                         `unassigned` in listAcademicSemesters) + register/edit (AcademicSemesterForm: year + semester radios, batch cards,
                         teacher rows each with a SubjectMultiSelect posted as subjects-<teacherId>; edit footer has "Assign batches to
                         subjects") + delete; [id]/batches = "Assign batches" (student-records style: hero with counts + Calendar booking
-                        Lottie, one card per subject with its teachers and SubjectBatchBinder; no subjects → get-things-done empty state
+                        Lottie, one card per subject with its teachers and SubjectBatchBinder (bound batches as removable chips + a SubjectMultiSelect over the free ones: "Add batches" binds every picked batch in one click, assignBatchAction takes a list); no subjects → get-things-done empty state
                         linking back to the edit form; semesterSubjectBatches, actions require admin + subjectInSemester)
   student-records/      admin "Student records": all students (name/email/batch incl. "No batch"/status filters, 10 per page);
                         [studentId] = hero (Calendar booking Lottie) + semester cards (graded count, total average, % of points)

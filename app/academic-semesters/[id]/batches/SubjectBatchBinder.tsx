@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { SubjectMultiSelect } from "@/app/SubjectMultiSelect";
 import { assignBatchAction, unassignBatchAction } from "./actions";
 
 type Batch = { id: number; label: string; students: number };
@@ -22,17 +23,21 @@ export function SubjectBatchBinder({ semesterId, subjectId, subject, batches, bo
   semesterId: number; subjectId: number; subject: string; batches: Batch[]; boundIds: number[];
 }) {
   const [pending, start] = useTransition();
-  const [pick, setPick] = useState("");
+  const [round, setRound] = useState(0); // remounts the multi-select empty after an add
   const [confirm, setConfirm] = useState<Batch | null>(null);
   const bound = batches.filter((b) => boundIds.includes(b.id));
   const free = batches.filter((b) => !boundIds.includes(b.id));
 
-  const add = () =>
+  const add = (fd: FormData) => {
+    const ids = fd.getAll("batchIds").map(Number);
+    if (ids.length === 0) return void toast.error("Choose at least one batch.");
     start(async () => {
-      const r = await assignBatchAction(semesterId, subjectId, Number(pick));
+      const r = await assignBatchAction(semesterId, subjectId, ids);
       if (r.error) toast.error(r.error);
-      else { toast.success("Batch added."); setPick(""); }
+      else toast.success(ids.length === 1 ? "Batch added." : `Added ${ids.length} batches.`);
+      setRound((n) => n + 1);
     });
+  };
   const remove = (b: Batch) =>
     start(async () => {
       await unassignBatchAction(semesterId, subjectId, b.id);
@@ -63,24 +68,21 @@ export function SubjectBatchBinder({ semesterId, subjectId, subject, batches, bo
         </ul>
       )}
       {free.length > 0 ? (
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <label htmlFor={`add-batch-${subjectId}`} className="sr-only">Batch to add to {subject}</label>
-          <select
-            id={`add-batch-${subjectId}`}
-            value={pick}
-            onChange={(e) => setPick(e.target.value)}
-            className="h-9 flex-1 cursor-pointer rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
-          >
-            <option value="">Choose a batch of this semester…</option>
-            {free.map((b) => (
-              <option key={b.id} value={b.id}>{b.label} ({b.students} student{b.students === 1 ? "" : "s"})</option>
-            ))}
-          </select>
-          <Button type="button" onClick={add} disabled={!pick || pending}>
+        <form action={add} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <div className="flex-1">
+            <SubjectMultiSelect
+              key={round}
+              name="batchIds"
+              label={`Batches to add to ${subject}`}
+              options={free.map((b) => ({ id: b.id, name: `${b.label} (${b.students} student${b.students === 1 ? "" : "s"})` }))}
+              placeholder="Type to search batches…"
+            />
+          </div>
+          <Button type="submit" disabled={pending}>
             <Plus aria-hidden="true" />
-            {pending ? "Saving…" : "Add batch"}
+            {pending ? "Saving…" : "Add batches"}
           </Button>
-        </div>
+        </form>
       ) : (
         <p className="text-sm text-muted-foreground">Every batch of this semester is added.</p>
       )}
