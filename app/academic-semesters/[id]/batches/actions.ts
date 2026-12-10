@@ -18,10 +18,12 @@ const refresh = () => {
   revalidatePath("/teacher", "layout");
 };
 
-export async function assignBatchAction(semesterId: number, subjectId: number, batchId: number): Promise<{ error?: string }> {
-  await allowed(semesterId, subjectId, batchId);
-  if (!(await bindBatch(semesterId, subjectId, batchId))) return { error: "This batch is not in this semester any more. Reload and try again." };
+export async function assignBatchAction(semesterId: number, subjectId: number, batchIds: number[]): Promise<{ error?: string }> {
+  if (!Array.isArray(batchIds) || batchIds.length === 0) throw new Error("Forbidden");
+  for (const batchId of batchIds) await allowed(semesterId, subjectId, batchId);
+  const refused = (await Promise.all(batchIds.map((b) => bindBatch(semesterId, subjectId, b)))).filter((ok) => !ok).length;
   refresh();
+  if (refused) return { error: `${refused === 1 ? "A batch is" : `${refused} batches are`} not in this semester any more. Reload and try again.` };
   return {};
 }
 

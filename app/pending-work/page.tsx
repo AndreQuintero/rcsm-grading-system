@@ -48,7 +48,7 @@ async function PendingWork({ searchParams }: { searchParams: Promise<SearchParam
 
   return (
     <main className="flex flex-col gap-8">
-      <section aria-labelledby="pending-work" className={cn(panel, "overflow-hidden")}>
+      <section aria-labelledby="pending-work" className={panel}>
         <div className="grid items-center gap-6 px-6 pt-8 pb-6 sm:px-10 md:grid-cols-[1fr_auto]">
           <div className="flex min-w-0 flex-col gap-6">
             <div>
@@ -71,7 +71,7 @@ async function PendingWork({ searchParams }: { searchParams: Promise<SearchParam
           <LottiePlayer name="get-things-done" className="hidden aspect-[1100/1000] w-60 md:block lg:w-72" />
         </div>
         {selected && (
-          <dl className="grid grid-cols-2 border-t border-border/70 lg:grid-cols-4">
+          <dl className="grid grid-cols-2 overflow-hidden rounded-b-[1.75rem] border-t border-border/70 lg:grid-cols-4">
             {stats.map((s, i) => (
               <div key={s.label} className={cn("flex flex-col gap-3 border-border/70 px-6 py-6 sm:px-8", i % 2 === 0 && "border-r", i === 1 && "lg:border-r", i < 2 && "border-b lg:border-b-0")}>
                 <dt className="flex items-center gap-2.5 text-sm text-muted-foreground">

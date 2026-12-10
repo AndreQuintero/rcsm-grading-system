@@ -25,8 +25,8 @@ const ids = async (q: ReturnType<typeof sql>) => (await q).map((r) => r.id as nu
     const [ada, bob] = await ids(sql`INSERT INTO teachers (full_name, date_of_birth, email) VALUES
       ('TchTest Ada', '1980-01-01', 'ada@tchtest.example.com'), ('TchTest Bob', '1980-01-01', 'bob@tchtest.example.com') RETURNING id`);
     const [worship, music, art] = await ids(sql`INSERT INTO subjects (name) VALUES ('TchTest Worship'), ('TchTest Music'), ('TchTest Art') RETURNING id`);
-    const [s1] = await ids(sql`INSERT INTO academic_semesters (year, semester) VALUES (2090, 2) RETURNING id`);
-    const [s2] = await ids(sql`INSERT INTO academic_semesters (year, semester) VALUES (2090, 1) RETURNING id`);
+    const [s1] = await ids(sql`INSERT INTO academic_semesters (year, semester) VALUES (2090, 1) RETURNING id`);
+    const [s2] = await ids(sql`INSERT INTO academic_semesters (year, semester) VALUES (2090, 2) RETURNING id`);
     const [s3] = await ids(sql`INSERT INTO academic_semesters (year, semester) VALUES (2091, 2) RETURNING id`);
     // s1: b1 with Worship (Ada + Bob) and Music (Ada, batch not added); s2: b1, nothing bound yet; s3: b2 only
     await sql`INSERT INTO academic_semester_batches VALUES (${s1}, ${b1}), (${s2}, ${b1}), (${s3}, ${b2})`;
@@ -49,7 +49,7 @@ const ids = async (q: ReturnType<typeof sql>) => (await q).map((r) => r.id as nu
     assert.deepEqual(amySem!.semesters.map((s) => s.id), [s3, s2, s1]);
     const one = amySem!.semesters.find((s) => s.id === s1)!;
     assert.deepEqual([one.subjects, one.graded, one.totalAvg, one.pct], [1, 1, 87, 87]);
-    assert.deepEqual(amySem!.semesters.find((s) => s.id === s2), { id: s2, year: 2090, semester: 1, subjects: 0, graded: 0, totalAvg: null, pct: null });
+    assert.deepEqual(amySem!.semesters.find((s) => s.id === s2), { id: s2, year: 2090, semester: 2, subjects: 0, graded: 0, totalAvg: null, pct: null });
     assert.deepEqual((await studentSemesters(dee))!.semesters, []);
     assert.equal(await studentSemesters(2147483000), null);
 

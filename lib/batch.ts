@@ -10,11 +10,11 @@ export { ordinal };
 export const batchLabel = (b: { number: number; year: number; semester: number }) =>
   `${ordinal(b.number)} batch, ${b.year} – ${ordinal(b.semester)} semester`;
 
-// The batch period an enrollment date falls in: the 1st semester runs June to December and the
-// 2nd January to May, both in the date's own calendar year ("2025-03-10" -> 2025, 2nd semester).
+// The batch period an enrollment date falls in: the 1st semester runs January to May and the
+// 2nd June to December, both in the date's own calendar year ("2025-03-10" -> 2025, 1st semester).
 export function batchPeriod(enrollmentDate: string): { year: number; semester: 1 | 2 } {
   const [year, month] = enrollmentDate.split("-").map(Number);
-  return { year, semester: month >= 6 ? 1 : 2 };
+  return { year, semester: month >= 6 ? 2 : 1 };
 }
 
 // Sentence appended to the "Registered/Updated <name>." message, saying what the automatic batch did.

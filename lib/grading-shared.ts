@@ -104,3 +104,12 @@ export function homeSummary(subjects: { subjectId: number; subject: string; stud
     .slice(0, 4);
   return { missing, averages, lowest };
 }
+
+// A total out of 100 split equally over the 4 grades, to the cent and summing exactly to the total: the cents left
+// over go to the first grades (87.33 -> 21.84, 21.83, 21.83, 21.83). null when it isn't 0–100 with at most 2 decimals.
+export function splitTotal(raw: string): [number, number, number, number] | null {
+  const t = raw.trim();
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(t) || Number(t) > GRADE_MAX * 4) return null;
+  const cents = Math.round(Number(t) * 100), base = Math.floor(cents / 4), extra = cents % 4;
+  return [0, 1, 2, 3].map((i) => (base + (i < extra ? 1 : 0)) / 100) as [number, number, number, number];
+}

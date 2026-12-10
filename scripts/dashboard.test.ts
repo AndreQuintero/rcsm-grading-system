@@ -17,12 +17,12 @@ const cleanup = async () => {
   try {
     // time order and the default rule (pure)
     const c = (id: number, year: number, semester: number) => ({ id, year, semester });
-    assert.ok(periodKey({ year: 2026, semester: 2 }) < periodKey({ year: 2026, semester: 1 }), "Jan–May comes before Jun–Dec");
-    const all = [c(1, 2025, 1), c(2, 2026, 2), c(3, 2026, 1), c(4, 2027, 2)];
+    assert.ok(periodKey({ year: 2026, semester: 1 }) < periodKey({ year: 2026, semester: 2 }), "Jan–May comes before Jun–Dec");
+    const all = [c(1, 2025, 2), c(2, 2026, 1), c(3, 2026, 2), c(4, 2027, 1)];
     assert.equal(pickDefault(all, "2026-03-10")!.id, 2, "running today");
     assert.equal(pickDefault(all, "2026-09-01")!.id, 3);
-    assert.equal(pickDefault([c(1, 2025, 1), c(4, 2027, 2)], "2026-03-10")!.id, 1, "else the latest started");
-    assert.equal(pickDefault([c(4, 2027, 2), c(5, 2027, 1)], "2026-03-10")!.id, 4, "all future: the nearest");
+    assert.equal(pickDefault([c(1, 2025, 2), c(4, 2027, 1)], "2026-03-10")!.id, 1, "else the latest started");
+    assert.equal(pickDefault([c(4, 2027, 1), c(5, 2027, 2)], "2026-03-10")!.id, 4, "all future: the nearest");
     assert.equal(pickDefault([], "2026-03-10"), null);
 
     // ranking (pure): dense places, name tie-break, everyone tied with the size-th kept
@@ -49,7 +49,7 @@ const cleanup = async () => {
     const [a2] = await sql`INSERT INTO academic_semesters (year, semester) VALUES (2090, 2) RETURNING id`;
     const [a1] = await sql`INSERT INTO academic_semesters (year, semester) VALUES (2090, 1) RETURNING id`;
     const ids = (await semesterChoices()).map((x) => x.id);
-    assert.ok(ids.indexOf(a1.id) < ids.indexOf(a2.id), "2090 1st (Jun–Dec) is newer than 2090 2nd");
+    assert.ok(ids.indexOf(a2.id) < ids.indexOf(a1.id), "2090 2nd (Jun–Dec) is newer than 2090 1st");
 
     await sql`INSERT INTO academic_semester_batches VALUES (${a1.id}, ${b1.id})`;
     await sql`INSERT INTO academic_semester_teacher_subjects VALUES (${a1.id}, ${t1.id}, ${s1.id}), (${a1.id}, ${t1.id}, ${s2.id})`;

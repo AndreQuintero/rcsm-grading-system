@@ -7,6 +7,7 @@ import { periodLabel } from "@/lib/academic-semester";
 import { pickDefault } from "@/lib/dashboard";
 import { todayIso } from "@/lib/dates";
 import { requireTeacher, teacherSemesters } from "@/lib/grading";
+import { FreshOnReturn } from "@/components/fresh-on-return";
 import { MeetingForm } from "./MeetingForm";
 
 export default function Page({ searchParams }: { searchParams: Promise<{ semester?: string }> }) {
@@ -27,7 +28,7 @@ async function New({ searchParams }: { searchParams: Promise<{ semester?: string
     <main className="mx-auto max-w-3xl">
       <PageHeader title="Register weekly meeting" description={`A weekly meeting of ${periodLabel(s)}.`}
         action={<BackLink href={`/teacher/gradings/class-work?semester=${s.id}`} label="Back to class work" />} />
-      <MeetingForm semesterId={s.id} period={periodLabel(s)} initial={{ heldOn: todayIso() }} />
+      <FreshOnReturn><MeetingForm semesterId={s.id} period={periodLabel(s)} initial={{ heldOn: todayIso() }} /></FreshOnReturn>
     </main>
   );
 }

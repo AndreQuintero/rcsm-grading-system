@@ -13,6 +13,7 @@ import { todayIso } from "@/lib/dates";
 import { listExams } from "@/lib/exam";
 import { EXAM_KINDS } from "@/lib/exam-shared";
 import { requireTeacher, teaches } from "@/lib/grading";
+import { FreshOnReturn } from "@/components/fresh-on-return";
 import { ExamForm } from "./ExamForm";
 
 type Params = { semesterId: string; subjectId: string };
@@ -68,7 +69,7 @@ async function Register({ params }: { params: Promise<Params> }) {
           </div>
         </Empty>
       ) : (
-        <ExamForm
+        <FreshOnReturn><ExamForm
           // Next keeps a visited page's state: a fresh form once the registered exams change
           key={exams.map((e) => `${e.id}${e.kind}`).join()}
           semesterId={semesterId}
@@ -78,7 +79,7 @@ async function Register({ params }: { params: Promise<Params> }) {
           students={students}
           taken={taken}
           initial={{ heldOn: todayIso(), kind: free.length === 1 ? free[0].key : "" }}
-        />
+        /></FreshOnReturn>
       )}
     </main>
   );

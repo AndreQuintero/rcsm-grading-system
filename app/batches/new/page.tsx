@@ -4,6 +4,7 @@ import { FormSkeleton } from "@/components/skeletons";
 import { PageHeader } from "@/components/page-header";
 import { BackLink } from "@/app/BackLink";
 import { eligibleStudents } from "@/lib/batch";
+import { FreshOnReturn } from "@/components/fresh-on-return";
 import { BatchForm } from "./BatchForm";
 
 export default function Page() {
@@ -20,5 +21,5 @@ export default function Page() {
 async function NewBatch() {
   await connection(); // the available students are read per request, not baked in at build time
   const students = await eligibleStudents();
-  return <BatchForm students={students} initial={{ year: String(new Date().getFullYear()) }} />;
+  return <FreshOnReturn><BatchForm students={students} initial={{ year: String(new Date().getFullYear()) }} /></FreshOnReturn>;
 }

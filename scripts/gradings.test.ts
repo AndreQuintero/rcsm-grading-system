@@ -70,8 +70,8 @@ const NONE = { attendance: null, participation: null, assignments: null, exams: 
       ('TchTest One', '1980-01-01', 'one@tchtest.example.com'), ('TchTest Two', '1980-01-01', 'two@tchtest.example.com'),
       ('TchTest Three', '1980-01-01', 'three@tchtest.example.com') RETURNING id`;
     const [worship, music] = await sql`INSERT INTO subjects (name) VALUES ('TchTest Worship'), ('TchTest Music') RETURNING id`;
-    const [old] = await sql`INSERT INTO academic_semesters (year, semester) VALUES (2090, 2) RETURNING id`;
-    const [sem] = await sql`INSERT INTO academic_semesters (year, semester) VALUES (2090, 1) RETURNING id`;
+    const [old] = await sql`INSERT INTO academic_semesters (year, semester) VALUES (2090, 1) RETURNING id`;
+    const [sem] = await sql`INSERT INTO academic_semesters (year, semester) VALUES (2090, 2) RETURNING id`;
     await sql`INSERT INTO academic_semester_batches VALUES (${sem.id}, ${b1.id}), (${sem.id}, ${b2.id})`;
     await sql`INSERT INTO academic_semester_teacher_subjects VALUES
       (${sem.id}, ${t1.id}, ${worship.id}), (${sem.id}, ${t2.id}, ${worship.id}), (${sem.id}, ${t1.id}, ${music.id}), (${old.id}, ${t1.id}, ${music.id})`;

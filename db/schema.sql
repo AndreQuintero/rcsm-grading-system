@@ -264,6 +264,9 @@ CREATE INDEX IF NOT EXISTS class_meeting_marks_student_idx ON class_meeting_mark
 
 -- Assignments belong to a weekly meeting (migration 021; required by the app).
 ALTER TABLE assignments ADD COLUMN IF NOT EXISTS meeting_id int REFERENCES class_meetings(id) ON DELETE CASCADE;
+-- The admin's weekly "Assignments and activities" assignment (migration 029): one per week and subject.
+ALTER TABLE assignments ADD COLUMN IF NOT EXISTS generic boolean NOT NULL DEFAULT false;
+CREATE UNIQUE INDEX IF NOT EXISTS assignments_generic_week ON assignments (meeting_id, subject_id) WHERE generic;
 CREATE INDEX IF NOT EXISTS assignments_meeting_idx ON assignments (meeting_id);
 
 -- The teacher's comment on a student's weekly participation (migration 022).

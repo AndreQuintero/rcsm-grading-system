@@ -2,7 +2,7 @@
 
 import { Camera, ImageUp } from "lucide-react";
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GenericAvatar } from "@/components/generic-avatar";
 import { Button } from "@/components/ui/button";
 
@@ -19,6 +19,23 @@ export function PhotoPicker({ existingUrl }: { existingUrl?: string | null }) {
     blob.current = file ? URL.createObjectURL(file) : null;
     setPreview(blob.current);
   };
+
+  // React resets the form after an action (and Next keeps this page's state for the next visit), which empties the
+  // file input; clear the preview with it so a new form never shows the last person's photo.
+  useEffect(() => {
+    const form = input.current?.form;
+    if (!form) return;
+    const clear = () => {
+      if (blob.current) URL.revokeObjectURL(blob.current);
+      blob.current = null;
+      setPreview(null);
+      setRemoved(false);
+    };
+    // A hidden page (Activity) has its effects removed, so a reset while away is caught here when it is shown again.
+    if (!input.current?.files?.length) clear();
+    form.addEventListener("reset", clear);
+    return () => form.removeEventListener("reset", clear);
+  }, []);
 
   return (
     <div className="flex flex-col gap-3">
