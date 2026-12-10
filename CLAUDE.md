@@ -196,6 +196,8 @@ Conventions:
   `connection()` — `cacheComponents` refuses to prerender otherwise.
 - List filters are GET forms keyed on the active filters (`key={pageHref(1)}`) so "Clear filters" resets inputs.
 - Lists are 10 per page using `count(*) OVER()` for the total.
+- Register pages wrap their form in `FreshOnReturn` (components/fresh-on-return.tsx): Next keeps a visited page alive, so
+  without it a register form reopens with the last registration's data.
 - Navigating from code (`router.push/replace`) calls `startNavigationProgress()` first; a server-action form that
   redirects gets `data-navigates`. Loading fallbacks must use `Skeleton` (the bar waits for them to go).
 - Update/delete actions call `revalidatePath`; create actions do not (so scripts can call them directly).
