@@ -95,7 +95,7 @@ app/
                         weeks of the subject (teacherMeetings; a week with pending marks (meetingPending) gets an amber warning icon + "Pending grades: …") + "Register a new week" (insertMeeting under that teacher); [meetingId] = WeekForm:
                         attendance radios, "Assignments & activities" score and participation 0–100 per student. The admin never registers an
                         assignment: the first score creates a generic one for the week ("Assignments and activities", 100 points, dated on the
-                        meeting; genericAssignment/saveGenericScores in lib/admin-grading.ts), later saves reuse it. Actions in gradings/actions.ts
+                        meeting, marked `assignments.generic` (migration 029; unique per meeting + subject, so concurrent first saves make one; found by the flag, never by name, so a teacher's same-name assignment is left alone); genericAssignment/saveGenericScores in lib/admin-grading.ts), later saves reuse it. Actions in gradings/actions.ts
                         (requireRole admin + subjectInSemester / teaches + own meeting)
   users/                 admin view of sign-in accounts (users table): list (username/email/status filters; status = USER_STATUS_SQL, isUserStatus) + [id] details; no register/
                         edit/delete — only Inactivate/Reactivate (ActiveToggle, AlertDialog + toast; not for your own account) and, when the user
@@ -410,7 +410,7 @@ semester), 006 admins, 007 auth (users, user_roles, tokens, sessions, rate limit
 the deploy that stopped reading it), 014 gradings (subject_batches, grades), 015 delete accounts whose email is in no role table, 016 new grade columns (attendance, assignments, exams), 017 drop the old grade columns (midterm, presence, final_exam;
 it also deleted the 9 old-type grade rows). 016b-clear-old-grades.sql was never run and is obsolete: it reads the dropped
 columns and would fail. 018 assignments (assignments, assignment_scores), 019 passkeys (user_passkeys, webauthn_challenges, sessions.method), 020 class work (class_meetings, class_meeting_marks), 021 assignments.meeting_id (deleted the 4 existing assignments), 022 class_meeting_marks.participation_comment, 023 assignment_scores.comment (score nullable, score-or-comment check), 024 exams (exams, exam_scores), 025 grades columns → numeric(5,2), 026 grades *_avg + edited (teacher overrides), 027 subjects.credit_hours, 028 swap semester numbers 1↔2 on batches and
-academic_semesters (the 1st semester became Jan–May; applied after the deploy of the new rule). A migration that removes something production code still reads must wait
+academic_semesters (the 1st semester became Jan–May; applied after the deploy of the new rule). 029 assignments.generic + unique index per meeting + subject (the admin's weekly assignment; marked the 2 existing ones). A migration that removes something production code still reads must wait
 for that code's deploy, since the database is shared. Production uses the same database, so a migration is live immediately — note it in the PR.
 
 ## Git, PRs and deployment

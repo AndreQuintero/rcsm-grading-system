@@ -35,7 +35,7 @@ export async function teacherMeetings(teacherId: number, semesterId: number, sub
 }
 
 // The week's generic assignment (user's suggestion): the admin types one assignments score per student, kept on an
-// assignment of the meeting + subject with this name, created the first time a score is saved.
+// assignment of the meeting + subject marked `generic` (migration 029), created the first time a score is saved.
 export const GENERIC_ASSIGNMENT = "Assignments and activities";
 export const GENERIC_MAX = 100;
 
@@ -44,8 +44,7 @@ export async function genericAssignment(meetingId: number, subjectId: number) {
     SELECT a.id, a.max_score,
       coalesce((SELECT json_object_agg(sc.student_id, sc.score) FROM assignment_scores sc WHERE sc.assignment_id = a.id AND sc.score IS NOT NULL), '{}') AS scores,
       coalesce((SELECT json_object_agg(sc.student_id, sc.comment) FROM assignment_scores sc WHERE sc.assignment_id = a.id AND sc.comment IS NOT NULL), '{}') AS comments
-    FROM assignments a WHERE a.meeting_id = ${meetingId} AND a.subject_id = ${subjectId} AND a.name = ${GENERIC_ASSIGNMENT}
-    ORDER BY a.id LIMIT 1`;
+    FROM assignments a WHERE a.meeting_id = ${meetingId} AND a.subject_id = ${subjectId} AND a.generic`;
   return a
     ? { id: a.id as number, maxScore: a.max_score as number, scores: a.scores as Record<string, number>, comments: a.comments as Record<string, string> }
     : null;
@@ -59,13 +58,10 @@ export async function saveGenericScores(
   let a = await genericAssignment(meeting.id, subjectId);
   if (!a) {
     if (![...scores.values()].some((v) => v !== null)) return;
-    // The lock makes two first saves of the same week take turns, so only one generic assignment is ever created.
-    await sql.transaction([
-      sql`SELECT pg_advisory_xact_lock(${meeting.id}, ${subjectId})`,
-      sql`INSERT INTO assignments (academic_semester_id, subject_id, name, due_on, max_score, updated_by, meeting_id)
-          SELECT ${meeting.semesterId}, ${subjectId}, ${GENERIC_ASSIGNMENT}, ${meeting.heldOn}, ${GENERIC_MAX}, ${userId}, ${meeting.id}
-          WHERE NOT EXISTS (SELECT 1 FROM assignments WHERE meeting_id = ${meeting.id} AND subject_id = ${subjectId} AND name = ${GENERIC_ASSIGNMENT})`,
-    ]);
+    // The unique index on generic assignments makes two first saves of the same week create only one.
+    await sql`INSERT INTO assignments (academic_semester_id, subject_id, name, due_on, max_score, updated_by, meeting_id, generic)
+      VALUES (${meeting.semesterId}, ${subjectId}, ${GENERIC_ASSIGNMENT}, ${meeting.heldOn}, ${GENERIC_MAX}, ${userId}, ${meeting.id}, true)
+      ON CONFLICT DO NOTHING`;
     a = (await genericAssignment(meeting.id, subjectId))!;
   }
   const comments = new Map(Object.entries(a.comments).map(([k, v]) => [Number(k), v]));

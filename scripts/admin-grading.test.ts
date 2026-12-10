@@ -89,6 +89,18 @@ const cleanup = async () => {
     assert.equal((await sql`SELECT count(*)::int AS n FROM assignments WHERE meeting_id = ${w2}`)[0].n, 1);
     assert.deepEqual((await genericAssignment(w2, art))!.scores, { [s1]: 70 });
 
+    // a teacher's own assignment with the same name is never taken for the admin's one
+    const w3 = (await insertMeeting(ada, sem, { name: "Week #3", heldOn: "2090-08-17" }))!;
+    const [own] = await sql`INSERT INTO assignments (academic_semester_id, subject_id, name, due_on, max_score, meeting_id)
+      VALUES (${sem}, ${art}, ${GENERIC_ASSIGNMENT}, '2090-08-17', 50, ${w3}) RETURNING id`;
+    await sql`INSERT INTO assignment_scores (assignment_id, student_id, score) VALUES (${own.id}, ${s2}, 40)`;
+    assert.equal(await genericAssignment(w3, art), null);
+    await saveGenericScores({ id: w3, semesterId: sem, heldOn: "2090-08-17" }, art, admin.id, [s1, s2], new Map([[s1, 60], [s2, null]]));
+    const g = (await genericAssignment(w3, art))!;
+    assert.notEqual(g.id, own.id);
+    assert.deepEqual([g.maxScore, g.scores], [100, { [s1]: 60 }]);
+    assert.deepEqual((await sql`SELECT student_id, score FROM assignment_scores WHERE assignment_id = ${own.id}`).map((r) => [r.student_id, r.score]), [[s2, 40]]);
+
     console.log("all admin grading checks passed");
   } finally {
     await cleanup();
