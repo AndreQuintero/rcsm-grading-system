@@ -56,9 +56,19 @@ export async function genericAssignment(meetingId: number, subjectId: number) {
 export async function saveGenericScores(
   meeting: { id: number; semesterId: number; heldOn: string }, subjectId: number, userId: number, allowed: number[], scores: Map<number, number | null>,
 ) {
-  const a = await genericAssignment(meeting.id, subjectId);
-  if (!a && ![...scores.values()].some((v) => v !== null)) return;
-  const comments = new Map(Object.entries(a?.comments ?? {}).map(([k, v]) => [Number(k), v]));
-  await saveAssignment(meeting.semesterId, subjectId, a?.id ?? null, userId,
-    { meetingId: meeting.id, name: GENERIC_ASSIGNMENT, dueOn: meeting.heldOn, maxScore: a?.maxScore ?? GENERIC_MAX, scores, comments }, allowed);
+  let a = await genericAssignment(meeting.id, subjectId);
+  if (!a) {
+    if (![...scores.values()].some((v) => v !== null)) return;
+    // The lock makes two first saves of the same week take turns, so only one generic assignment is ever created.
+    await sql.transaction([
+      sql`SELECT pg_advisory_xact_lock(${meeting.id}, ${subjectId})`,
+      sql`INSERT INTO assignments (academic_semester_id, subject_id, name, due_on, max_score, updated_by, meeting_id)
+          SELECT ${meeting.semesterId}, ${subjectId}, ${GENERIC_ASSIGNMENT}, ${meeting.heldOn}, ${GENERIC_MAX}, ${userId}, ${meeting.id}
+          WHERE NOT EXISTS (SELECT 1 FROM assignments WHERE meeting_id = ${meeting.id} AND subject_id = ${subjectId} AND name = ${GENERIC_ASSIGNMENT})`,
+    ]);
+    a = (await genericAssignment(meeting.id, subjectId))!;
+  }
+  const comments = new Map(Object.entries(a.comments).map(([k, v]) => [Number(k), v]));
+  await saveAssignment(meeting.semesterId, subjectId, a.id, userId,
+    { meetingId: meeting.id, name: GENERIC_ASSIGNMENT, dueOn: meeting.heldOn, maxScore: a.maxScore, scores, comments }, allowed);
 }
