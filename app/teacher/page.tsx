@@ -102,7 +102,7 @@ async function Home({ searchParams }: { searchParams: Promise<SearchParams> }) {
 
   return (
     <main className="flex flex-col gap-8">
-      <section aria-labelledby="welcome" className={cn(panel, "overflow-hidden")}>
+      <section aria-labelledby="welcome" className={panel}>
         <div className="grid items-center gap-6 px-6 pt-8 pb-6 sm:px-10 md:grid-cols-[1fr_auto]">
           <div className="flex flex-col gap-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
@@ -116,7 +116,7 @@ async function Home({ searchParams }: { searchParams: Promise<SearchParams> }) {
           </div>
           <LottiePlayer name="employee-content" className="hidden size-56 md:block" />
         </div>
-        <dl className="grid grid-cols-2 border-t border-border/70 lg:grid-cols-4">
+        <dl className="grid grid-cols-2 overflow-hidden rounded-b-[1.75rem] border-t border-border/70 lg:grid-cols-4">
           {stats.map((s, i) => (
             <div key={s.label} className={cn("border-border/70", i % 2 === 0 && "border-r", i === 1 && "lg:border-r", i < 2 && "border-b lg:border-b-0")}>
               <Link href={`/teacher/gradings/final?semester=${selected.id}`} className="flex h-full flex-col gap-3 px-6 py-6 outline-none transition-colors hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:ring-inset sm:px-8">
