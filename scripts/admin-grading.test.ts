@@ -79,6 +79,16 @@ const cleanup = async () => {
     assert.deepEqual((await meetingPending(ada, sem)).map((p) => p.assignments), [0]);
     assert.equal((await semesterGradingTeachers(sem)).find((t) => t.id === ada)!.meetings, 1);
 
+    // two first saves of the same week at once still create only one generic assignment
+    const w2 = (await insertMeeting(ada, sem, { name: "Week #2", heldOn: "2090-08-10" }))!;
+    const meeting2 = { id: w2, semesterId: sem, heldOn: "2090-08-10" };
+    await Promise.all([
+      saveGenericScores(meeting2, art, admin.id, [s1, s2], new Map([[s1, 70], [s2, null]])),
+      saveGenericScores(meeting2, art, admin.id, [s1, s2], new Map([[s1, 70], [s2, null]])),
+    ]);
+    assert.equal((await sql`SELECT count(*)::int AS n FROM assignments WHERE meeting_id = ${w2}`)[0].n, 1);
+    assert.deepEqual((await genericAssignment(w2, art))!.scores, { [s1]: 70 });
+
     console.log("all admin grading checks passed");
   } finally {
     await cleanup();
