@@ -34,7 +34,7 @@ const TONE: Record<Progress, string> = {
 
 function Pill({ status }: { status: Progress }) {
   return (
-    <span className={cn("inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold", TONE[status])}>
+    <span className={cn("inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold", TONE[status])}>
       <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
       {PROGRESS[status]}
     </span>
@@ -139,7 +139,7 @@ function StudentPanel({ s }: { s: StatusStudent }) {
   // at least the semesters graduation needs; the ones not taken yet show as not completed
   const missing = Math.max(0, GRADUATION_SEMESTERS - s.semesters.length);
   const blocker = graduationBlocker(s.completed, s.internship.status);
-  const tile = "flex min-h-40 flex-col gap-2 rounded-2xl border border-border/70 p-4";
+  const tile = "flex min-h-40 min-w-0 flex-col gap-2 rounded-2xl border border-border/70 p-4";
   return (
     <li className={cn(panel, "p-6 sm:p-8")} aria-labelledby={`student-${s.id}`}>
       <div className="flex flex-wrap items-center gap-4">
@@ -159,7 +159,7 @@ function StudentPanel({ s }: { s: StatusStudent }) {
         {s.completed} of {GRADUATION_SEMESTERS} semesters completed{s.completed > GRADUATION_SEMESTERS ? ` (${s.completed} in all)` : ""}
       </p>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {s.semesters.map((x, i) => (
           <section key={x.id} aria-label={`Semester ${i + 1}`} className={tile}>
             <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{ordinal(i + 1)} semester</p>
@@ -181,14 +181,18 @@ function StudentPanel({ s }: { s: StatusStudent }) {
         ))}
 
         <section aria-label="Internship" className={cn(tile, "bg-accent/40")}>
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Internship</p>
             <Pill status={s.internship.status} />
           </div>
-          {s.internship.locked && (
-            <p className="text-xs text-muted-foreground">Its status can be set after {GRADUATION_SEMESTERS} completed semesters.</p>
+          {s.internship.locked ? (
+            <>
+              <p className="text-sm text-muted-foreground">Date: <span className="font-medium text-foreground">Not set</span></p>
+              <p className="text-xs text-muted-foreground">The internship can be set after {GRADUATION_SEMESTERS} completed semesters.</p>
+            </>
+          ) : (
+            <InternshipForm studentId={s.id} on={s.internship.on} status={s.internship.status} />
           )}
-          <InternshipForm studentId={s.id} on={s.internship.on} status={s.internship.status} locked={s.internship.locked} />
         </section>
 
         <section aria-label="Graduation" className={cn(tile, s.graduatedOn ? "border-amber-300 bg-amber-50" : "bg-accent/40")}>

@@ -63,10 +63,11 @@ const one = async (id: number) => (await studentStatusList({ name: "statustest" 
     assert.deepEqual(a.internship, { on: null, status: "not_completed", locked: true });
     assert.equal(a.canGraduate, false);
 
-    // the internship status is refused while locked; its date is not
+    // the internship (date and status) is refused while locked, and shows no date
     assert.match((await setInternship(amy, "2093-03-01", "completed"))!, /4 completed semesters/);
-    assert.equal(await setInternship(amy, "2093-03-01", "not_completed"), null);
-    assert.equal((await one(amy)).internship.on, "2093-03-01");
+    assert.match((await setInternship(amy, "2093-03-01", "not_completed"))!, /4 completed semesters/);
+    await sql`UPDATE students SET internship_on = '2093-03-01' WHERE id = ${amy}`; // e.g. set before a withdrawal
+    assert.equal((await one(amy)).internship.on, null);
     assert.match((await setGraduated(amy, true))!, /4 completed semesters/);
 
     // 4 completed → internship unlocked → graduation

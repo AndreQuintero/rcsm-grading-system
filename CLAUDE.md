@@ -76,7 +76,7 @@ app/
                         students, 4+ semesters completed, graduated) with name + batch (SearchSelect, "No batch") GET filters; one panel per
                         student (10 per page): a tile per semester in time order (period, "Starts January 1st / June 1st", status pill,
                         "Mark withdrawal"/"Remove withdrawal" with AlertDialog), padded to 4 with "Not taken yet" tiles, an Internship
-                        tile (date + status select, locked below 4 completed semesters) and a Graduation tile ("Mark as graduated",
+                        tile (below 4 completed semesters: "Date: Not set" and a note, no inputs; then date + status select + Save) and a Graduation tile ("Mark as graduated",
                         disabled with the reason until allowed; "Undo graduation"). StatusControls.tsx = client buttons/forms; actions.ts
                         (requireRole admin) → lib/student-status.ts (studentStatusList, setWithdrawal, setInternship, setGraduated)
   rankings/             admin "Rankings" (menu item after Student records). Two views (pill tabs): "By semester" (default;
@@ -320,7 +320,7 @@ Conventions:
   every subject (STUDENT_ROWS) with all 4 grades → Completed; else In progress while current/future, Not completed once
   ended. Start date derived: 1st = Jan 1, 2nd = Jun 1. Graduation needs 4 completed semesters (`GRADUATION_SEMESTERS`)
   and the internship completed (`students.internship_on`, `internship_status` NULL = not completed; its status is locked
-  to not completed below 4, server-checked). Graduating sets `students.status = 'graduated'`, `graduated_on` (gold
+  to not completed and its date hidden below 4; setInternship refuses any change then). Graduating sets `students.status = 'graduated'`, `graduated_on` (gold
   `GraduatedBadge` on every record hero, kept when the student re-enrolls e.g. as audit) and `status_before_graduation`
   (undo restores it). Graduated is a 4th student status: only the Student status screen sets it (insert/update refuse a
   switch to it; the form offers it only to a student who has it), it's in the Students/Student records filters and the

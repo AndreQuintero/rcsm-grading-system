@@ -63,7 +63,8 @@ export function WithdrawalButton({ studentId, semesterId, student, period, withd
 
 const field = "h-9 w-full rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-60";
 
-export function InternshipForm({ studentId, on, status, locked }: { studentId: number; on: string | null; status: Progress; locked: boolean }) {
+// Shown only once the student has the completed semesters the internship needs.
+export function InternshipForm({ studentId, on, status }: { studentId: number; on: string | null; status: Progress }) {
   const [pending, start] = useTransition();
   const id = `internship-${studentId}`;
   return (
@@ -81,13 +82,11 @@ export function InternshipForm({ studentId, on, status, locked }: { studentId: n
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`${id}-status`} className="text-xs text-muted-foreground">Status</Label>
-        {/* while locked the status isn't sent, so the server keeps it at not completed */}
-        <select id={`${id}-status`} name="internshipStatus" defaultValue={status} disabled={locked} className={field}>
+        <select id={`${id}-status`} name="internshipStatus" defaultValue={status} className={field}>
           {INTERNSHIP_STATUSES.map((s) => <option key={s} value={s}>{PROGRESS[s]}</option>)}
         </select>
-        {locked && <input type="hidden" name="internshipStatus" value="not_completed" />}
       </div>
-      <Button type="submit" size="sm" variant="outline" disabled={pending}>{pending ? "Saving…" : "Save internship"}</Button>
+      <Button type="submit" size="sm" variant="outline" disabled={pending} className="h-auto min-h-8 whitespace-normal">{pending ? "Saving…" : "Save internship"}</Button>
     </form>
   );
 }
@@ -96,7 +95,7 @@ export function GraduationButton({ studentId, student, graduated, blocker }: { s
   if (graduated)
     return (
       <Confirm
-        trigger={<Button type="button" size="sm" variant="outline"><Undo2 aria-hidden="true" />Undo graduation</Button>}
+        trigger={<Button type="button" size="sm" variant="outline" className="h-auto min-h-8 max-w-full whitespace-normal"><Undo2 aria-hidden="true" />Undo graduation</Button>}
         title="Undo the graduation?"
         text={<><strong className="text-foreground">{student}</strong> gets back the status they had before graduating.</>}
         confirm="Undo graduation"
@@ -105,7 +104,7 @@ export function GraduationButton({ studentId, student, graduated, blocker }: { s
     );
   return (
     <Confirm
-      trigger={<Button type="button" size="sm" disabled={Boolean(blocker)}><GraduationCap aria-hidden="true" />Mark as graduated</Button>}
+      trigger={<Button type="button" size="sm" disabled={Boolean(blocker)} className="h-auto min-h-8 max-w-full whitespace-normal"><GraduationCap aria-hidden="true" />Mark as graduated</Button>}
       title="Mark as graduated?"
       text={<><strong className="text-foreground">{student}</strong>&apos;s status becomes Graduated. They leave current classes and keep a graduation badge on their record.</>}
       confirm="Mark as graduated"

@@ -49,7 +49,10 @@ async function loadStudents({ name = "", batch = "", id = null }: { name?: strin
       hasPhoto: r.has_photo as boolean,
       batch: r.number === null ? null : batchLabel(r as { number: number; year: number; semester: number }),
       semesters, completed,
-      internship: { on: (r.internship_on as string) ?? null, status: internship, locked: completed < GRADUATION_SEMESTERS },
+      // nothing about the internship counts (or shows) before the required semesters are completed
+      internship: completed < GRADUATION_SEMESTERS
+        ? { on: null, status: internship, locked: true }
+        : { on: (r.internship_on as string) ?? null, status: internship, locked: false },
       graduatedOn: (r.graduated_on as string) ?? null,
       canGraduate: canGraduate(completed, internship),
     };
@@ -81,17 +84,13 @@ export async function setWithdrawal(studentId: number, semesterId: number, on: b
   return null;
 }
 
-// Saves the internship date (any time) and status (only once the required semesters are completed).
+// Saves the internship date and status; only once the required semesters are completed.
 export async function setInternship(studentId: number, on: string | null, status: string): Promise<string | null> {
   if (!isInternshipStatus(status)) return "Choose an internship status.";
   const s = await oneStudent(studentId);
   if (!s) return "This student no longer exists.";
-  if (s.internship.locked && status !== "not_completed")
-    return `The internship can be marked only after ${GRADUATION_SEMESTERS} completed semesters.`;
-  const stored = status === "not_completed" ? null : status;
-  // while locked the stored status is left alone, so a semester un-withdrawn later brings it back
-  await sql`UPDATE students SET internship_on = ${on}::date,
-      internship_status = CASE WHEN ${s.internship.locked}::boolean THEN internship_status ELSE ${stored}::text END
+  if (s.internship.locked) return `The internship can be set only after ${GRADUATION_SEMESTERS} completed semesters.`;
+  await sql`UPDATE students SET internship_on = ${on}::date, internship_status = ${status === "not_completed" ? null : status}::text
     WHERE id = ${studentId}`;
   return null;
 }
