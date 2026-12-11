@@ -7,6 +7,7 @@ import { ScoreBars } from "@/components/records/ScoreBars";
 import { ScoreGauge } from "@/components/records/ScoreGauge";
 import { ExportPdfButton } from "@/components/records/ExportPdfButton";
 import { StudentHero } from "@/components/records/StudentHero";
+import { Transcript } from "@/components/records/Transcript";
 import { periodLabel } from "@/lib/academic-semester";
 import { batchPeriod } from "@/lib/batch";
 import { periodKey } from "@/lib/dashboard";
@@ -32,10 +33,9 @@ export function SemesterRecord({ view: v, base, studentPhoto, teacherPhotoBase, 
 
   return (
     <>
-      {/* only on paper: who and when, since the menu and page chrome are hidden in print */}
-      <p className="hidden text-sm text-muted-foreground print:block">
-        Revival Cry School of Ministry, student record printed on {formatDate(todayIso())}
-      </p>
+      {/* on paper the record is the official transcript instead (Export PDF) */}
+      <Transcript view={v} photo={studentPhoto} />
+      <div className="contents print:hidden">
 
       {/* same semester row as the admin dashboard: pick any of the student's semesters */}
       <section aria-labelledby="semester" className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -155,6 +155,7 @@ export function SemesterRecord({ view: v, base, studentPhoto, teacherPhotoBase, 
           </section>
         </div>
       )}
+      </div>
     </>
   );
 }

@@ -6,6 +6,7 @@ import { deleteAssignment, saveAssignment } from "../lib/assignment";
 import { deleteMeeting, insertMeeting, meetingPending, saveAttendance, saveParticipation } from "../lib/class-work";
 import { deleteExam, saveExam } from "../lib/exam";
 import { syncGrades } from "../lib/final-grades";
+import { gradeRemark } from "../lib/grading-shared";
 import { saveGrades, studentGrading } from "../lib/grading";
 import type { Attendance } from "../lib/class-work-shared";
 
@@ -20,6 +21,10 @@ const scores = (o: Record<number, number | null>) => new Map(Object.entries(o).m
 const none = new Map<number, string | null>();
 
 (async () => {
+  // the transcript's remarks: band edges, and fewer than 4 grades = incomplete
+  assert.deepEqual([100, 90, 89.99, 85, 84.99, 80, 79.99, 75, 74.99, 0].map((t) => gradeRemark(t, 4)),
+    ["Outstanding", "Outstanding", "Very satisfactory", "Very satisfactory", "Satisfactory", "Satisfactory", "Passed", "Passed", "Failed", "Failed"]);
+  assert.equal(gradeRemark(75, 3), "Incomplete");
   await cleanup();
   try {
     const [b1] = await sql`INSERT INTO batches (number, year, semester) VALUES (1, 2085, 1) RETURNING id`;

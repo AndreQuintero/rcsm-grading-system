@@ -222,7 +222,13 @@ Conventions:
   email change, `RETURNING email` on delete).
 - Print / PDF: `@media print` in globals.css (white paper, exact colours, Lotties hidden, no break inside li/figure/dl,
   headings kept with what follows); `print:hidden` on the sidebar, PageHeader actions and the record's picker/button;
-  `print:` variants give the record its desktop layout on paper. Admin and student records export the semester shown (or all).
+  `print:` variants give the record its desktop layout on paper. Admin and student records export the semester shown (or all)
+  as an **official transcript of record** (components/records/Transcript.tsx, `hidden print:block`; SemesterRecord wraps the
+  screen record in `contents print:hidden`): header (logo, school, S.Y), student info (photo, names, I.D. = id padded to 10
+  digits, birthdate, batch, email), one table per semester (subject, units = `credit_hours`, total / 100 or INC, remark from
+  `gradeRemark`/`GRADE_SCALE` in grading-shared: 90 Outstanding, 85 Very satisfactory, 80 Satisfactory, 75 Passed, else Failed,
+  fewer than 4 grades = Incomplete), grading criteria, signature lines (Rose Depillo, Nathan Rullen; `SIGNERS`). `@page` A4,
+  10 mm margins; two semesters of 10 subjects fit one page.
 - Design: palette from the logo (charcoal `#2b2e33` sidebar, flame blue `#2e63cf` primary, paper `#f4f6f9`),
   Zilla Slab headings (`font-heading`), Geist body. Light mode only. Full time badge green, audit blue,
   inactive grey. Table headers sentence case, icon actions with tooltips.

@@ -76,12 +76,16 @@ async function studentHead(id: number) {
   const [st] = await sql`
     SELECT st.id, concat_ws(' ', st.first_name, st.middle_name, st.last_name) AS name, st.email, st.status,
       date_part('year', age(current_date, st.date_of_birth))::int AS age, st.photo IS NOT NULL AS has_photo,
-      b.number, b.year, b.semester, st.graduated_on::text
+      b.number, b.year, b.semester, st.graduated_on::text,
+      st.first_name, st.middle_name, st.last_name, st.date_of_birth::text
     FROM students st LEFT JOIN batches b ON b.id = st.batch_id WHERE st.id = ${id}`;
   if (!st) return null;
   return {
     id: st.id as number, name: st.name as string, email: (st.email as string) ?? null, status: st.status as string,
     age: st.age as number, hasPhoto: st.has_photo as boolean, batch: label(st), graduatedOn: (st.graduated_on as string) ?? null,
+    // the transcript's boxes
+    firstName: st.first_name as string, middleName: (st.middle_name as string) ?? null, lastName: st.last_name as string,
+    dateOfBirth: st.date_of_birth as string,
   };
 }
 export type StudentHead = NonNullable<Awaited<ReturnType<typeof studentHead>>>;
@@ -122,7 +126,7 @@ export async function studentSemesterRecord(id: number, semesterId: number) {
     studentHead(id),
     sql.query(`SELECT a.id, a.year, a.semester FROM academic_semesters a WHERE a.id = $2 AND a.id IN (${STUDENT_SEMESTERS})`, [id, semesterId]),
     sql.query(
-      `SELECT r.subj, s.name AS subject, g.attendance, g.assignments, g.participation, g.exams, g.comment,
+      `SELECT r.subj, s.name AS subject, s.credit_hours, g.attendance, g.assignments, g.participation, g.exams, g.comment,
          to_char(g.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') AS updated, u.username AS updated_by,
          coalesce((SELECT json_agg(json_build_object('id', t.id, 'name', t.full_name, 'email', t.email, 'hasPhoto', t.photo IS NOT NULL) ORDER BY t.full_name)
            FROM academic_semester_teacher_subjects x JOIN teachers t ON t.id = x.teacher_id
@@ -141,7 +145,7 @@ export async function studentSemesterRecord(id: number, semesterId: number) {
     ...head,
     period: { id: sem.id as number, year: sem.year as number, semester: sem.semester as number },
     rows: rows.map((r) => ({
-      subjectId: r.subj as number, subject: r.subject as string,
+      subjectId: r.subj as number, subject: r.subject as string, credit: (r.credit_hours as number) ?? null,
       grades: { attendance: r.attendance, assignments: r.assignments, participation: r.participation, exams: r.exams } as Grades,
       comment: (r.comment as string) ?? null, updated: (r.updated as string) ?? null, updatedBy: (r.updated_by as string) ?? null,
       teachers: r.teachers as RecordTeacher[],

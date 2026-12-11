@@ -37,7 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <TooltipProvider delayDuration={300}>
           <SiteHeader />
           <div className="min-w-0 flex-1">
-            <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8 md:py-12">{children}</div>
+            <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8 md:py-12 print:max-w-none print:p-0">{children}</div>
           </div>
           <Suspense>
             <EnableBiometricsPrompt />
