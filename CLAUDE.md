@@ -205,6 +205,8 @@ Conventions:
 - Pages that read request data (`searchParams`, `params`, DB reads) wrap that part in `<Suspense>`, or call
   `connection()` — `cacheComponents` refuses to prerender otherwise.
 - List filters are GET forms keyed on the active filters (`key={pageHref(1)}`) so "Clear filters" resets inputs.
+  Typing in a filter applies it after 400 ms; radios, checkboxes, selects and SearchSelect picks (it fires `change` on its hidden input) apply at once: `AutoFilter` (components/auto-filter.tsx, rendered by
+  `FilterActions`) router.replaces to the form's URL and, after the keyed remount, puts focus, caret and keys typed meanwhile back.
 - Lists are 10 per page using `count(*) OVER()` for the total.
 - Register pages wrap their form in `FreshOnReturn` (components/fresh-on-return.tsx): Next keeps a visited page alive, so
   without it a register form reopens with the last registration's data.

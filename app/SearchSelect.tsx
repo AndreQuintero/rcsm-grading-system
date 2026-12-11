@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 type Option = { value: string; label: string };
@@ -31,6 +31,15 @@ export function SearchSelect({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const listId = useId();
+  const hidden = useRef<HTMLInputElement>(null);
+  const picked = useRef(false);
+
+  // Tell the form a choice was made (a hidden input fires no events itself): list filters apply on it.
+  useEffect(() => {
+    if (!picked.current) return;
+    picked.current = false;
+    hidden.current?.dispatchEvent(new Event("change", { bubbles: true }));
+  }, [value]);
 
   const chosen = options.find((o) => o.value === value);
   const q = query.trim().toLowerCase();
@@ -48,7 +57,10 @@ export function SearchSelect({
   };
   const pick = (o: Option) => {
     if (onPick) onPick(o.value);
-    else setValue(o.value);
+    else {
+      picked.current = o.value !== value;
+      setValue(o.value);
+    }
     close();
   };
 
@@ -129,7 +141,7 @@ export function SearchSelect({
           )}
         </ul>
       )}
-      {name && <input type="hidden" name={name} value={value} />}
+      {name && <input ref={hidden} type="hidden" name={name} value={value} />}
     </div>
   );
 }
