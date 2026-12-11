@@ -27,6 +27,9 @@ export function gradeTotal(g: Partial<Grades>) {
 
 // A typed grade: 0–25 with at most 2 decimals, else null.
 export const asGrade = (raw: string) => (/^\d{1,2}(\.\d{1,2})?$/.test(raw.trim()) && Number(raw) <= GRADE_MAX ? Number(raw) : null);
+export const GRADE_ERROR = `Enter a number from 0 to ${GRADE_MAX} with at most 2 decimals, or leave it empty to use the average.`;
+// The error for a typed grade, shown as it is typed and checked again on the server; null when blank or valid.
+export const gradeError = (raw: string) => (raw.trim() === "" || asGrade(raw) !== null ? null : GRADE_ERROR);
 
 // Blank = follow the semester average; otherwise a number from 0 to 25 with at most 2 decimals. Validates untrusted input.
 export function parseGrades(formData: FormData):
@@ -39,7 +42,7 @@ export function parseGrades(formData: FormData):
     const v = asGrade(raw);
     if (raw === "") data[t.key] = null;
     else if (v !== null) data[t.key] = v;
-    else errors[t.key] = `Enter a number from 0 to ${GRADE_MAX} with at most 2 decimals, or leave it empty to use the average.`;
+    else errors[t.key] = GRADE_ERROR;
   }
   const comment = String(formData.get("comment") ?? "").trim();
   if (comment.length > COMMENT_MAX) errors.comment = `Use at most ${COMMENT_MAX} characters.`;

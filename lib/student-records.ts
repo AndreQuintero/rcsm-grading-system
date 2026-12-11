@@ -8,7 +8,7 @@ import { gradeAverages, gradeTotal, overallScore, type Grades } from "@/lib/grad
 // A student's (semester, subject) rows: their batch is bound to the subject and still in the semester, or they have
 // grades there (history survives a batch change). Same rule as the teacher's score records, without a teacher. $1 = student
 // (inner aliases are s0, so the query can be correlated with an outer `st`).
-const STUDENT_ROWS = `
+export const STUDENT_ROWS = `
   SELECT sb.academic_semester_id AS sem, sb.subject_id AS subj FROM students s0
   JOIN subject_batches sb ON sb.batch_id = s0.batch_id
   JOIN academic_semester_batches ab ON ab.academic_semester_id = sb.academic_semester_id AND ab.batch_id = sb.batch_id
@@ -16,11 +16,26 @@ const STUDENT_ROWS = `
   UNION
   SELECT academic_semester_id, subject_id FROM grades WHERE student_id = $1`;
 
-// A student's semesters: those that include their batch, plus any with their grades. $1 = student.
-const STUDENT_SEMESTERS = `
-  SELECT ab.academic_semester_id AS sem FROM students s0 JOIN academic_semester_batches ab ON ab.batch_id = s0.batch_id WHERE s0.id = $1
+// Time order of a semester / a date in SQL, as periodKey and batchPeriod (1st = January–May, 2nd = June–December).
+export const SEMESTER_KEY = (a: string) => `(${a}.year * 2 + ${a}.semester - 1)`;
+export const DATE_KEY = (d: string) => `(extract(year FROM ${d})::int * 2 + CASE WHEN extract(month FROM ${d}) >= 6 THEN 1 ELSE 0 END)`;
+
+// A student's semesters: their current batch's semesters from when they joined it (batch_joined_on, NULL = from its
+// start) up to a withdrawal marked since then, plus any semester with their grades or a withdrawal mark, so the
+// semesters taken in an earlier batch stay. $1 = student.
+export const STUDENT_SEMESTERS = `
+  SELECT ab.academic_semester_id AS sem FROM students s0
+  JOIN academic_semester_batches ab ON ab.batch_id = s0.batch_id
+  JOIN academic_semesters a0 ON a0.id = ab.academic_semester_id
+  WHERE s0.id = $1
+    AND (s0.batch_joined_on IS NULL OR ${SEMESTER_KEY("a0")} >= ${DATE_KEY("s0.batch_joined_on")})
+    AND NOT EXISTS (SELECT 1 FROM student_withdrawals w0 JOIN academic_semesters aw ON aw.id = w0.academic_semester_id
+      WHERE w0.student_id = s0.id AND ${SEMESTER_KEY("aw")} < ${SEMESTER_KEY("a0")}
+        AND (s0.batch_joined_on IS NULL OR ${SEMESTER_KEY("aw")} >= ${DATE_KEY("s0.batch_joined_on")}))
   UNION
-  SELECT academic_semester_id FROM grades WHERE student_id = $1`;
+  SELECT academic_semester_id FROM grades WHERE student_id = $1
+  UNION
+  SELECT academic_semester_id FROM student_withdrawals WHERE student_id = $1`;
 
 export const STUDENT_RECORDS_PAGE_SIZE = 10;
 const label = (b: Record<string, unknown>) => (b.number === null ? null : batchLabel(b as { number: number; year: number; semester: number }));
@@ -61,12 +76,12 @@ async function studentHead(id: number) {
   const [st] = await sql`
     SELECT st.id, concat_ws(' ', st.first_name, st.middle_name, st.last_name) AS name, st.email, st.status,
       date_part('year', age(current_date, st.date_of_birth))::int AS age, st.photo IS NOT NULL AS has_photo,
-      b.number, b.year, b.semester
+      b.number, b.year, b.semester, st.graduated_on::text
     FROM students st LEFT JOIN batches b ON b.id = st.batch_id WHERE st.id = ${id}`;
   if (!st) return null;
   return {
     id: st.id as number, name: st.name as string, email: (st.email as string) ?? null, status: st.status as string,
-    age: st.age as number, hasPhoto: st.has_photo as boolean, batch: label(st),
+    age: st.age as number, hasPhoto: st.has_photo as boolean, batch: label(st), graduatedOn: (st.graduated_on as string) ?? null,
   };
 }
 export type StudentHead = NonNullable<Awaited<ReturnType<typeof studentHead>>>;

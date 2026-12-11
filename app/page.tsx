@@ -59,6 +59,7 @@ function Overview({ firstName, counts }: { firstName: string; counts: Awaited<Re
     { key: "full_time", label: "Full time", n: counts.full_time, bar: "bg-success", glow: "bg-success/60" },
     { key: "audit", label: "Audit", n: counts.audit, bar: "bg-primary", glow: "bg-primary/60" },
     { key: "inactive", label: "Inactive", n: counts.inactive, bar: "bg-muted-foreground/35", glow: "bg-muted-foreground/30" },
+    { key: "graduated", label: "Graduated", n: counts.graduated, bar: "bg-amber-400", glow: "bg-amber-400/60" },
   ];
   const stats: { label: string; n: number; href: string; link: string; icon: LucideIcon; tint: string }[] = [
     { label: "Teachers", n: counts.teachers, href: "/teachers", link: "View teachers", icon: Users, tint: "bg-primary/10 text-primary" },

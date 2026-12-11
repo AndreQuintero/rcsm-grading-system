@@ -8,7 +8,7 @@ import { useSavedRedirect } from "@/components/use-saved-redirect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { asGrade, COMMENT_MAX, GRADE_MAX, GRADE_TYPES, gradeTotal, type GradeFormState, type GradeKey, type Grades } from "@/lib/grading-shared";
+import { asGrade, COMMENT_MAX, gradeError, GRADE_MAX, GRADE_TYPES, gradeTotal, type GradeFormState, type GradeKey, type Grades } from "@/lib/grading-shared";
 import { cn } from "@/lib/utils";
 import { saveGradesAction } from "../../../actions";
 
@@ -47,6 +47,9 @@ export function GradeForm({ semesterId, subjectId, studentId, grades, averages, 
     GRADE_TYPES.map((t) => [t.key, v[t.key].trim() === "" ? averages[t.key] : asGrade(v[t.key])]),
   ) as Grades;
   const { total, given } = gradeTotal(final);
+  // a grade is checked as it is typed (the server checks again); a stale server error goes once the value is fixed
+  const errOf = (k: GradeKey) => gradeError(v[k]) ?? undefined;
+  const badGrade = GRADE_TYPES.some((t) => errOf(t.key));
 
   return (
     <form action={action} className="flex flex-col gap-6">
@@ -67,7 +70,7 @@ export function GradeForm({ semesterId, subjectId, studentId, grades, averages, 
             const typed = v[t.key].trim() === "" ? null : asGrade(v[t.key]);
             const differs = typed !== null && typed !== avg;
             return (
-              <div key={t.key} className={cn("flex flex-col gap-2 rounded-2xl border bg-card p-4", e[t.key] ? "border-destructive/50" : differs && "border-amber-500/60")}>
+              <div key={t.key} className={cn("flex flex-col gap-2 rounded-2xl border bg-card p-4", errOf(t.key) ? "border-destructive/50" : differs && "border-amber-500/60")}>
                 <Label htmlFor={t.key}>{t.label}</Label>
                 <div className="flex items-baseline gap-2">
                   <Input
@@ -81,7 +84,7 @@ export function GradeForm({ semesterId, subjectId, studentId, grades, averages, 
                     placeholder={avg === null ? "–" : String(avg)}
                     value={v[t.key]}
                     onChange={(ev) => setV((x) => ({ ...x, [t.key]: ev.target.value }))}
-                    aria-invalid={Boolean(e[t.key]) || undefined}
+                    aria-invalid={Boolean(errOf(t.key)) || undefined}
                     aria-describedby={`${t.key}-note`}
                     className="h-11 w-28 text-lg font-medium tabular-nums"
                   />
@@ -109,7 +112,7 @@ export function GradeForm({ semesterId, subjectId, studentId, grades, averages, 
                     </p>
                   )}
                 </div>
-                <FieldError message={e[t.key]} />
+                <FieldError message={errOf(t.key)} />
               </div>
             );
           })}
@@ -139,7 +142,7 @@ export function GradeForm({ semesterId, subjectId, studentId, grades, averages, 
       <FieldError message={e.form} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">{saved ?? "Not saved by a teacher yet."}</p>
-        <Button type="submit" size="lg" disabled={pending}>{pending ? "Saving…" : "Save grades"}</Button>
+        <Button type="submit" size="lg" disabled={pending || badGrade}>{pending ? "Saving…" : "Save grades"}</Button>
       </div>
     </form>
   );

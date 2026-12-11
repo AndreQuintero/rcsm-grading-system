@@ -15,6 +15,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { formatDate } from "@/lib/dates";
 import { isUserStatus, listUsers, USER_PAGE_SIZE, USER_STATUS_LABEL } from "@/lib/user";
 import { RoleTags, UserAvatar, UserStatusBadge } from "./UserBits";
+import { param } from "@/lib/search-params";
 
 type SearchParams = { username?: string; email?: string; status?: string; page?: string };
 
@@ -34,8 +35,8 @@ export default function Page({ searchParams }: { searchParams: Promise<SearchPar
 // searchParams is request-time data, so it must sit under Suspense for cacheComponents prerendering.
 async function Results({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
-  const username = (sp.username ?? "").trim();
-  const email = (sp.email ?? "").trim();
+  const username = param(sp.username).trim();
+  const email = param(sp.email).trim();
   const rawStatus = sp.status ?? "";
   const status = isUserStatus(rawStatus) ? rawStatus : "";
   const page = Math.max(1, parseInt(sp.page ?? "1", 10) || 1);

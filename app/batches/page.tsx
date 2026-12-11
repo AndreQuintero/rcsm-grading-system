@@ -16,6 +16,7 @@ import { BATCH_PAGE_SIZE, batchLabel, listBatches, ordinal } from "@/lib/batch";
 import { ConfirmDeleteButton } from "../ConfirmDeleteButton";
 import { EditLink } from "../EditLink";
 import { deleteBatch } from "./actions";
+import { param } from "@/lib/search-params";
 
 type SearchParams = { student?: string; number?: string; year?: string; page?: string };
 
@@ -49,7 +50,7 @@ async function Results({ searchParams }: { searchParams: Promise<SearchParams> }
   const sp = await searchParams;
   const number = asInt(sp.number);
   const year = asInt(sp.year);
-  const student = (sp.student ?? "").trim().slice(0, 100);
+  const student = param(sp.student).trim().slice(0, 100);
   const page = Math.max(1, parseInt(sp.page ?? "1", 10) || 1);
   const { batches, total } = await listBatches({ number, year, student, page });
   const pages = Math.max(1, Math.ceil(total / BATCH_PAGE_SIZE));

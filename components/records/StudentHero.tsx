@@ -1,9 +1,10 @@
 import { Mail } from "lucide-react";
 import { Avatar } from "@/app/_dashboard/Avatar";
 import { LottiePlayer, type AnimationName } from "@/components/lottie-player";
+import { GraduatedBadge } from "@/components/graduated-badge";
 import { StatusBadge } from "@/components/status-badge";
 
-type Student = { name: string; status: string; age: number; batch: string | null; email: string | null };
+type Student = { name: string; status: string; age: number; batch: string | null; email: string | null; graduatedOn?: string | null };
 
 // The student card at the top of a record page: photo, name, status, age, batch, email, and a decorative Lottie.
 export function StudentHero({ student: s, photo, lottie }: { student: Student; photo: string | null; lottie: AnimationName }) {
@@ -13,7 +14,11 @@ export function StudentHero({ student: s, photo, lottie }: { student: Student; p
         <Avatar src={photo} className="size-24 ring-4 ring-accent" />
         <div className="min-w-0">
           <h2 id="student" className="font-heading text-3xl font-bold leading-tight">{s.name}</h2>
-          <div className="mt-2"><StatusBadge status={s.status} /></div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {/* the gold badge already says Graduated; it stays after a graduated student enrolls again */}
+            {!(s.status === "graduated" && s.graduatedOn) && <StatusBadge status={s.status} />}
+            {s.graduatedOn && <GraduatedBadge on={s.graduatedOn} />}
+          </div>
           <dl className="mt-4 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-3">
             <div><dt className="text-muted-foreground">Age</dt><dd className="font-medium">{s.age} years old</dd></div>
             <div><dt className="text-muted-foreground">Batch</dt><dd className="font-medium">{s.batch ?? "No batch"}</dd></div>

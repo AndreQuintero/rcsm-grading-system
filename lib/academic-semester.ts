@@ -165,7 +165,7 @@ export async function semesterSubjectBatches(id: number) {
   const [[head], batches, subjects] = await Promise.all([
     sql`SELECT year, semester FROM academic_semesters WHERE id = ${id}`,
     sql`SELECT b.id, b.number, b.year, b.semester,
-          (SELECT count(*) FROM students st WHERE st.batch_id = b.id AND st.status <> 'inactive')::int AS students
+          (SELECT count(*) FROM students st WHERE st.batch_id = b.id AND st.status NOT IN ('inactive', 'graduated'))::int AS students
         FROM academic_semester_batches ab JOIN batches b ON b.id = ab.batch_id
         WHERE ab.academic_semester_id = ${id}
         ORDER BY b.year, b.semester, b.number`,

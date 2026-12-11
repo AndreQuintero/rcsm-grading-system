@@ -7,7 +7,7 @@ import { FieldError } from "@/components/form-message";
 import { useSavedRedirect } from "@/components/use-saved-redirect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { GRADE_MAX, GRADE_TYPES, asGrade, splitTotal, twoDecimals, type GradeKey, type Grades } from "@/lib/grading-shared";
+import { GRADE_MAX, GRADE_TYPES, asGrade, gradeError, splitTotal, twoDecimals, type GradeKey, type Grades } from "@/lib/grading-shared";
 import { cn } from "@/lib/utils";
 import { saveFinalGradesAction } from "../../../actions";
 
@@ -38,7 +38,9 @@ export function FinalGradesForm({ semesterId, subjectId, students, back }: { sem
     return r;
   }, {});
   const e = state.errors ?? {};
+  // checked as they are typed, so a wrong grade is fixed right away (the server checks again)
   const badTotal = students.some((s) => rows[s.id].total.trim() !== "" && !splitTotal(rows[s.id].total));
+  const badGrade = students.some((s) => GRADE_TYPES.some((t) => gradeError(rows[s.id][t.key])));
 
   const setGrade = (id: number, key: GradeKey, v: string) =>
     setRows((x) => { const r = { ...x[id], [key]: v }; return { ...x, [id]: { ...r, total: totalOf(r) } }; });
@@ -51,8 +53,8 @@ export function FinalGradesForm({ semesterId, subjectId, students, back }: { sem
 
   return (
     <form action={action}>
-      <FormCard footer={<Button type="submit" size="lg" disabled={pending || badTotal}>{pending ? "Saving…" : "Save grades"}</Button>}>
-        {Object.keys(e).length > 0 && <FieldError message="Some grades need fixing below." />}
+      <FormCard footer={<Button type="submit" size="lg" disabled={pending || badTotal || badGrade}>{pending ? "Saving…" : "Save grades"}</Button>}>
+        {(badGrade || badTotal || Object.keys(e).length > 0) && <FieldError message="Some grades need fixing below." />}
         <p className="text-sm text-muted-foreground">
           Each grade is 0–{GRADE_MAX} with up to 2 decimals. Type the 4 grades, or only the total out of 100 to split it equally.
           A grade left empty follows the semester average worked out from the class work (shown as a hint).
@@ -60,7 +62,7 @@ export function FinalGradesForm({ semesterId, subjectId, students, back }: { sem
         <ul className="flex flex-col divide-y divide-border/70 rounded-2xl border border-border/70">
           {students.map((s) => {
             const r = rows[s.id];
-            const bad = GRADE_TYPES.some((t) => e[`${t.key}-${s.id}`]) || (r.total.trim() !== "" && !splitTotal(r.total));
+            const bad = GRADE_TYPES.some((t) => gradeError(r[t.key])) || (r.total.trim() !== "" && !splitTotal(r.total));
             return (
               <li key={s.id} className={cn("flex flex-col gap-3 px-4 py-4", bad && "bg-destructive/5")}>
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-4">
@@ -85,7 +87,7 @@ export function FinalGradesForm({ semesterId, subjectId, students, back }: { sem
                           placeholder={avg === null ? "–" : `avg ${avg}`}
                           value={r[t.key]}
                           onChange={(ev) => setGrade(s.id, t.key, ev.target.value)}
-                          aria-invalid={Boolean(e[name]) || undefined}
+                          aria-invalid={Boolean(gradeError(r[t.key])) || undefined}
                           className="h-10 text-right font-medium tabular-nums"
                         />
                       </label>
@@ -105,7 +107,10 @@ export function FinalGradesForm({ semesterId, subjectId, students, back }: { sem
                   </label>
                 </div>
                 </div>
-                {GRADE_TYPES.map((t) => <FieldError key={t.key} message={e[`${t.key}-${s.id}`]} />)}
+                {GRADE_TYPES.map((t) => {
+                  const err = gradeError(r[t.key]);
+                  return <FieldError key={t.key} message={err ? `${t.short}: ${err}` : undefined} />;
+                })}
                 {r.total.trim() !== "" && !splitTotal(r.total) && <FieldError message="The total is a number from 0 to 100 with up to 2 decimals." />}
               </li>
             );
