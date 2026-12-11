@@ -2,7 +2,7 @@
 // real database. Test rows: years 2085+, "Statustest" students (@stutest), "TchTest Status" subjects; removed at the end.
 import assert from "node:assert/strict";
 import { sql } from "../lib/db";
-import { eligibleStudents } from "../lib/batch";
+import { batchLabel, eligibleStudents } from "../lib/batch";
 import { gradedStudents } from "../lib/grading";
 import { insertStudent } from "../lib/student-queries";
 import { studentSemesters } from "../lib/student-records";
@@ -104,6 +104,8 @@ const one = async (id: number) => (await studentStatusList({ name: "statustest" 
     // withdrawal: only for the student's semesters; it stays listed after a batch change
     assert.match((await setWithdrawal(ben, 2147483000, true))!, /not one of the student's/);
     assert.equal(await setWithdrawal(ben, sems[0], true), null);
+    [row] = await sql`SELECT status, status_before_withdrawal FROM students WHERE id = ${ben}`;
+    assert.deepEqual([row.status, row.status_before_withdrawal], ["inactive", "full_time"], "a withdrawal sets the student inactive");
     await sql`UPDATE students SET batch_id = ${b2} WHERE id = ${ben}`;
     let b = await one(ben);
     assert.deepEqual(b.semesters.map((x) => [x.id, x.status]), [[sems[0], "withdrawal"]]);
@@ -111,6 +113,48 @@ const one = async (id: number) => (await studentStatusList({ name: "statustest" 
     assert.equal(await setWithdrawal(ben, sems[0], false), null);
     b = await one(ben);
     assert.equal(b.semesters.length, 0, "without the mark (and no grades) the old batch's semester is gone");
+    [row] = await sql`SELECT status, status_before_withdrawal FROM students WHERE id = ${ben}`;
+    assert.deepEqual([row.status, row.status_before_withdrawal], ["full_time", null], "removing the mark restores the status");
+    await sql`UPDATE students SET status = 'graduated' WHERE id = ${amy}`;
+    assert.match((await setWithdrawal(amy, (await one(amy)).semesters[0].id, true))!, /graduated/, "graduated: no withdrawal");
+
+    // Timothy: completes his 1st semester in batch A, withdraws in the 2nd, comes back years later into batch C at
+    // its 2nd semester and finishes: 5 semesters, each with the batch he took it in
+    const [b3] = await ids(sql`INSERT INTO batches (number, year, semester) VALUES (3, 2093, 1) RETURNING id`);
+    const cs = await ids(sql`INSERT INTO academic_semesters (year, semester) VALUES (2093, 1), (2093, 2), (2094, 1), (2094, 2) RETURNING id`);
+    for (const s of cs) {
+      await sql`INSERT INTO academic_semester_batches VALUES (${s}, ${b3})`;
+      await sql`INSERT INTO subject_batches VALUES (${s}, ${subj}, ${b3})`;
+    }
+    const [tim] = await ids(sql`INSERT INTO students (first_name, last_name, email, date_of_birth, status, enrollment_date, batch_id) VALUES
+      ('Statustest', 'Timothy', 'tim@stutest.example.com', '2000-01-01', 'full_time', '2085-08-01', ${b1}) RETURNING id`);
+    await grade(sems[0], tim);
+    assert.equal(await setWithdrawal(tim, sems[1], true), null);
+    let t = await one(tim);
+    assert.equal(t.status, "inactive");
+    assert.deepEqual(t.semesters.map((x) => [x.id, x.status]), [[sems[0], "completed"], [sems[1], "withdrawal"]],
+      "the batch's semesters after the withdrawal are no longer his");
+    const [lblA] = await sql`SELECT number, year, semester FROM batches WHERE id = ${b1}`;
+    const [lblC] = await sql`SELECT number, year, semester FROM batches WHERE id = ${b3}`;
+    const A = batchLabel(lblA as never), C = batchLabel(lblC as never);
+    assert.deepEqual(t.semesters.map((x) => x.batch), [A, A]);
+
+    // back: the admin reactivates him and puts him in batch C (the trigger dates the join; here moved to C's 2nd semester)
+    await sql`UPDATE students SET batch_id = ${b3}, status = 'full_time' WHERE id = ${tim}`;
+    const [hist] = await sql`SELECT batch_id, left_on FROM student_batch_history WHERE student_id = ${tim}`;
+    assert.equal(hist.batch_id, b1, "the old batch is kept in the history");
+    assert.ok(hist.left_on);
+    await sql`UPDATE students SET batch_joined_on = '2093-07-01' WHERE id = ${tim}`;
+    for (const s of cs.slice(1)) await grade(s, tim);
+    t = await one(tim);
+    assert.deepEqual(t.semesters.map((x) => x.id), [sems[0], sems[1], cs[1], cs[2], cs[3]], "C's 1st semester (before he came back) is left out");
+    assert.deepEqual(t.semesters.map((x) => x.status), ["completed", "withdrawal", "completed", "completed", "completed"]);
+    assert.deepEqual(t.semesters.map((x) => x.batch), [A, A, C, C, C]);
+    assert.equal(t.completed, 4);
+    assert.equal(t.internship.locked, false);
+    // removing the old mark while he's active leaves his status alone
+    assert.equal(await setWithdrawal(tim, sems[1], false), null);
+    assert.equal((await one(tim)).status, "full_time");
 
     // filters
     assert.deepEqual((await studentStatusList({ name: "statustest", batch: String(b2) })).students.map((s) => s.id), [ben]);

@@ -136,8 +136,8 @@ async function StudentStatus({ searchParams }: { searchParams: Promise<SearchPar
 }
 
 function StudentPanel({ s }: { s: StatusStudent }) {
-  // at least the semesters graduation needs; the ones not taken yet show as not completed
-  const missing = Math.max(0, GRADUATION_SEMESTERS - s.semesters.length);
+  // the semesters graduation still needs show as not taken yet; a withdrawn semester doesn't use one up
+  const missing = Math.max(0, GRADUATION_SEMESTERS - s.semesters.filter((x) => !x.withdrawn).length);
   const blocker = graduationBlocker(s.completed, s.internship.status);
   const tile = "flex min-h-40 min-w-0 flex-col gap-2 rounded-2xl border border-border/70 p-4";
   return (
@@ -165,6 +165,7 @@ function StudentPanel({ s }: { s: StatusStudent }) {
             <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{ordinal(i + 1)} semester</p>
             <p className="font-medium">{periodLabel(x)}</p>
             <p className="text-sm text-muted-foreground">Starts {formatDate(x.start)}</p>
+            <p className="text-sm text-muted-foreground">{x.batch ?? "No batch"}</p>
             <Pill status={x.status} />
             <div className="mt-auto">
               <WithdrawalButton studentId={s.id} semesterId={x.id} student={s.name} period={periodLabel(x)} withdrawn={x.withdrawn} />

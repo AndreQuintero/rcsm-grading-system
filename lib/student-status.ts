@@ -2,7 +2,7 @@ import { sql } from "@/lib/db";
 import { batchLabel } from "@/lib/batch";
 import { periodKey } from "@/lib/dashboard";
 import { syncUserFromRoleTables } from "@/lib/auth/sync";
-import { STUDENT_ROWS, STUDENT_SEMESTERS } from "@/lib/student-records";
+import { DATE_KEY, SEMESTER_KEY, STUDENT_ROWS, STUDENT_SEMESTERS } from "@/lib/student-records";
 import {
   canGraduate, GRADUATION_SEMESTERS, internshipStatus, isInternshipStatus, semesterStart, semesterStatus, type Progress,
 } from "@/lib/student-status-shared";
@@ -12,7 +12,8 @@ export const STUDENT_STATUS_PAGE_SIZE = 10;
 
 const at = (sqlText: string) => sqlText.replaceAll("$1", "st.id");
 
-export type StatusSemester = { id: number; year: number; semester: number; start: string; status: Progress; withdrawn: boolean };
+type BatchRow = { number: number; year: number; semester: number };
+export type StatusSemester = { id: number; year: number; semester: number; start: string; status: Progress; withdrawn: boolean; batch: string | null };
 export type StatusStudent = Awaited<ReturnType<typeof loadStudents>>[number];
 
 // The students (inactive and graduated included) with each of their semesters' status, completed count, internship
@@ -24,6 +25,15 @@ async function loadStudents({ name = "", batch = "", id = null }: { name?: strin
        st.photo IS NOT NULL AS has_photo, b.number, b.year, b.semester,
        st.graduated_on::text, st.internship_on::text, st.internship_status,
        coalesce((SELECT json_agg(json_build_object('id', a.id, 'year', a.year, 'semester', a.semester,
+           -- the batch the semester was taken in: the current one from its join, else the latest earlier one in that semester
+           'batch', coalesce(
+             (SELECT json_build_object('number', cb.number, 'year', cb.year, 'semester', cb.semester) FROM batches cb
+              JOIN academic_semester_batches x ON x.batch_id = cb.id AND x.academic_semester_id = a.id
+              WHERE cb.id = st.batch_id AND (st.batch_joined_on IS NULL OR ${SEMESTER_KEY("a")} >= ${DATE_KEY("st.batch_joined_on")})),
+             (SELECT json_build_object('number', hb.number, 'year', hb.year, 'semester', hb.semester) FROM student_batch_history h
+              JOIN batches hb ON hb.id = h.batch_id
+              JOIN academic_semester_batches x ON x.batch_id = h.batch_id AND x.academic_semester_id = a.id
+              WHERE h.student_id = st.id ORDER BY h.left_on DESC, h.id DESC LIMIT 1)),
            'withdrawn', EXISTS (SELECT 1 FROM student_withdrawals w WHERE w.student_id = st.id AND w.academic_semester_id = a.id),
            'subjects', (SELECT count(*) FROM (${at(STUDENT_ROWS)}) r WHERE r.sem = a.id),
            'fullyGraded', (SELECT count(*) FROM (${at(STUDENT_ROWS)}) r JOIN grades g
@@ -39,9 +49,12 @@ async function loadStudents({ name = "", batch = "", id = null }: { name?: strin
     [name, batch, batchId, id],
   );
   return rows.map((r) => {
-    const semesters: StatusSemester[] = (r.semesters as { id: number; year: number; semester: number; withdrawn: boolean; subjects: number; fullyGraded: number }[])
+    const semesters: StatusSemester[] = (r.semesters as { id: number; year: number; semester: number; withdrawn: boolean; subjects: number; fullyGraded: number; batch: BatchRow | null }[])
       .sort((a, b) => periodKey(a) - periodKey(b))
-      .map((s) => ({ id: s.id, year: s.year, semester: s.semester, start: semesterStart(s), status: semesterStatus(s), withdrawn: s.withdrawn }));
+      .map((s) => ({
+        id: s.id, year: s.year, semester: s.semester, start: semesterStart(s), status: semesterStatus(s), withdrawn: s.withdrawn,
+        batch: s.batch ? batchLabel(s.batch) : null,
+      }));
     const completed = semesters.filter((s) => s.status === "completed").length;
     const internship = internshipStatus(completed, r.internship_status as string | null);
     return {
@@ -74,13 +87,27 @@ export async function studentStatusList({ name = "", batch = "", page = 1 }: { n
 
 const oneStudent = async (id: number) => (await loadStudents({ id }))[0] ?? null;
 
-// Marks (or clears) a withdrawal for one of the student's semesters. Returns an error message, or null.
+// Marks (or clears) a withdrawal for one of the student's semesters. Marking sets the student to inactive (the
+// status they had is kept); clearing gives it back while they are still inactive. Returns an error message, or null.
 export async function setWithdrawal(studentId: number, semesterId: number, on: boolean): Promise<string | null> {
   const s = await oneStudent(studentId);
   if (!s) return "This student no longer exists.";
   if (!s.semesters.some((x) => x.id === semesterId)) return "This semester is not one of the student's.";
-  if (on) await sql`INSERT INTO student_withdrawals (student_id, academic_semester_id) VALUES (${studentId}, ${semesterId}) ON CONFLICT DO NOTHING`;
-  else await sql`DELETE FROM student_withdrawals WHERE student_id = ${studentId} AND academic_semester_id = ${semesterId}`;
+  if (on) {
+    if (s.status === "graduated") return "This student has graduated: undo the graduation first.";
+    await sql.transaction([
+      sql`INSERT INTO student_withdrawals (student_id, academic_semester_id) VALUES (${studentId}, ${semesterId}) ON CONFLICT DO NOTHING`,
+      sql`UPDATE students SET status_before_withdrawal = CASE WHEN status = 'inactive' THEN status_before_withdrawal ELSE status END,
+          status = 'inactive' WHERE id = ${studentId}`,
+    ]);
+  } else {
+    await sql.transaction([
+      sql`DELETE FROM student_withdrawals WHERE student_id = ${studentId} AND academic_semester_id = ${semesterId}`,
+      sql`UPDATE students SET status = status_before_withdrawal, status_before_withdrawal = NULL
+        WHERE id = ${studentId} AND status = 'inactive' AND status_before_withdrawal IS NOT NULL`,
+    ]);
+  }
+  if (s.email) await syncUserFromRoleTables(s.email);
   return null;
 }
 

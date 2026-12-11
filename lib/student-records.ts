@@ -16,10 +16,22 @@ export const STUDENT_ROWS = `
   UNION
   SELECT academic_semester_id, subject_id FROM grades WHERE student_id = $1`;
 
-// A student's semesters: those that include their batch, plus any with their grades or a withdrawal mark (Student
-// status screen). $1 = student.
+// Time order of a semester / a date in SQL, as periodKey and batchPeriod (1st = January–May, 2nd = June–December).
+export const SEMESTER_KEY = (a: string) => `(${a}.year * 2 + ${a}.semester - 1)`;
+export const DATE_KEY = (d: string) => `(extract(year FROM ${d})::int * 2 + CASE WHEN extract(month FROM ${d}) >= 6 THEN 1 ELSE 0 END)`;
+
+// A student's semesters: their current batch's semesters from when they joined it (batch_joined_on, NULL = from its
+// start) up to a withdrawal marked since then, plus any semester with their grades or a withdrawal mark, so the
+// semesters taken in an earlier batch stay. $1 = student.
 export const STUDENT_SEMESTERS = `
-  SELECT ab.academic_semester_id AS sem FROM students s0 JOIN academic_semester_batches ab ON ab.batch_id = s0.batch_id WHERE s0.id = $1
+  SELECT ab.academic_semester_id AS sem FROM students s0
+  JOIN academic_semester_batches ab ON ab.batch_id = s0.batch_id
+  JOIN academic_semesters a0 ON a0.id = ab.academic_semester_id
+  WHERE s0.id = $1
+    AND (s0.batch_joined_on IS NULL OR ${SEMESTER_KEY("a0")} >= ${DATE_KEY("s0.batch_joined_on")})
+    AND NOT EXISTS (SELECT 1 FROM student_withdrawals w0 JOIN academic_semesters aw ON aw.id = w0.academic_semester_id
+      WHERE w0.student_id = s0.id AND ${SEMESTER_KEY("aw")} < ${SEMESTER_KEY("a0")}
+        AND (s0.batch_joined_on IS NULL OR ${SEMESTER_KEY("aw")} >= ${DATE_KEY("s0.batch_joined_on")}))
   UNION
   SELECT academic_semester_id FROM grades WHERE student_id = $1
   UNION
