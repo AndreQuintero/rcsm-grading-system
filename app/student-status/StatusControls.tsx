@@ -53,8 +53,8 @@ export function WithdrawalButton({ studentId, semesterId, student, period, withd
       }
       title={withdrawn ? "Remove the withdrawal?" : "Mark as withdrawal?"}
       text={withdrawn
-        ? <><strong className="text-foreground">{student}</strong>&apos;s {period} goes back to the status worked out from the grades.</>
-        : <><strong className="text-foreground">{student}</strong> stopped with the school in {period}. The semester stays listed for them, even after a batch change.</>}
+        ? <><strong className="text-foreground">{student}</strong>&apos;s {period} goes back to the status worked out from the grades. If they are still Inactive, they get the status they had before the withdrawal back.</>
+        : <><strong className="text-foreground">{student}</strong> stopped with the school in {period}. They will be set to Inactive (reactivate them on the Students screen when they come back). The semester stays listed for them, even after a batch change.</>}
       confirm={withdrawn ? "Remove withdrawal" : "Mark withdrawal"}
       run={() => withdrawalAction(studentId, semesterId, !withdrawn)}
     />

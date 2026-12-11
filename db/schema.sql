@@ -45,7 +45,11 @@ CREATE TABLE IF NOT EXISTS students (
   graduated_on date,
   status_before_graduation text CHECK (status_before_graduation IN ('audit', 'full_time', 'inactive')),
   internship_on date,
-  internship_status text CHECK (internship_status IN ('in_progress', 'completed', 'withdrawal'))
+  internship_status text CHECK (internship_status IN ('in_progress', 'completed', 'withdrawal')),
+  -- migration 031: when the student entered their current batch (NULL = from its start; set by the trigger below)
+  -- and the status a withdrawal mark replaced (removing the mark restores it)
+  batch_joined_on date,
+  status_before_withdrawal text CHECK (status_before_withdrawal IN ('audit', 'full_time'))
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS students_email_key ON students (lower(email)) WHERE email IS NOT NULL;
@@ -318,3 +322,20 @@ CREATE TABLE IF NOT EXISTS student_withdrawals (
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (student_id, academic_semester_id)
 );
+
+-- A student's past batch memberships (migration 031), written by the trigger on every batch change, so the Student
+-- status screen can say which batch a semester was taken in.
+CREATE TABLE IF NOT EXISTS student_batch_history (
+  id serial PRIMARY KEY,
+  student_id int NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  batch_id int NOT NULL REFERENCES batches(id) ON DELETE CASCADE,
+  joined_on date,
+  left_on date NOT NULL
+);
+CREATE INDEX IF NOT EXISTS student_batch_history_student ON student_batch_history (student_id);
+CREATE OR REPLACE FUNCTION students_batch_change() RETURNS trigger AS $$
+BEGIN IF OLD.batch_id IS NOT NULL AND EXISTS (SELECT 1 FROM batches WHERE id = OLD.batch_id) THEN INSERT INTO student_batch_history (student_id, batch_id, joined_on, left_on) VALUES (OLD.id, OLD.batch_id, OLD.batch_joined_on, current_date); END IF; NEW.batch_joined_on := CASE WHEN NEW.batch_id IS NULL THEN NULL ELSE current_date END; RETURN NEW; END
+$$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS students_batch_change ON students;
+CREATE TRIGGER students_batch_change BEFORE UPDATE OF batch_id ON students
+  FOR EACH ROW WHEN (NEW.batch_id IS DISTINCT FROM OLD.batch_id) EXECUTE FUNCTION students_batch_change();

@@ -316,9 +316,16 @@ Conventions:
   The list shows both timestamps in UTC; filters are name and email.
 
 - `students.email`: required by the form, nullable in the DB (older rows), unique on `lower(email)`.
-- **Student status** (migration 030, rules in `lib/student-status-shared.ts`): a student's semesters = their batch's
-  semesters + any with their grades + any with an admin withdrawal mark (`student_withdrawals`, so a withdrawn semester
-  stays after a batch change; `STUDENT_SEMESTERS` in lib/student-records.ts). Each semester: withdrawal mark → Withdrawal;
+- **Student status** (migrations 030 + 031, rules in `lib/student-status-shared.ts`): a student's semesters = their current batch's
+  semesters from when they joined it (`students.batch_joined_on`, NULL = from its start) up to a withdrawal marked since then,
+  + any with their grades + any with an admin withdrawal mark (`student_withdrawals`, so a withdrawn semester stays after a batch
+  change; `STUDENT_SEMESTERS` in lib/student-records.ts, `SEMESTER_KEY`/`DATE_KEY` = periodKey in SQL). A trigger on
+  `students.batch_id` (`students_batch_change`, every write path) keeps the old membership in `student_batch_history` and dates
+  the new join, so each tile shows the batch it was taken in (current batch from its join, else the latest history batch in that
+  semester). Marking a withdrawal sets the student **inactive** (`status_before_withdrawal` kept; refused for a graduated student);
+  removing it restores that status while they are still inactive. A returning student is reactivated and moved to the new batch
+  on the Students screen (example: completed S1, withdrew S2, came back at a later batch's 2nd semester → 5 tiles). "Not taken
+  yet" tiles pad to 4 non-withdrawn semesters. Each semester: withdrawal mark → Withdrawal;
   every subject (STUDENT_ROWS) with all 4 grades → Completed; else In progress while current/future, Not completed once
   ended. Start date derived: 1st = Jan 1, 2nd = Jun 1. Graduation needs 4 completed semesters (`GRADUATION_SEMESTERS`)
   and the internship completed (`students.internship_on`, `internship_status` NULL = not completed; its status is locked
@@ -437,7 +444,7 @@ the deploy that stopped reading it), 014 gradings (subject_batches, grades), 015
 it also deleted the 9 old-type grade rows). 016b-clear-old-grades.sql was never run and is obsolete: it reads the dropped
 columns and would fail. 018 assignments (assignments, assignment_scores), 019 passkeys (user_passkeys, webauthn_challenges, sessions.method), 020 class work (class_meetings, class_meeting_marks), 021 assignments.meeting_id (deleted the 4 existing assignments), 022 class_meeting_marks.participation_comment, 023 assignment_scores.comment (score nullable, score-or-comment check), 024 exams (exams, exam_scores), 025 grades columns → numeric(5,2), 026 grades *_avg + edited (teacher overrides), 027 subjects.credit_hours, 028 swap semester numbers 1↔2 on batches and
 academic_semesters (the 1st semester became Jan–May; applied after the deploy of the new rule). 029 assignments.generic + unique index per meeting + subject (the admin's weekly assignment; marked the 2 existing ones). 030 student status
-(students.status adds 'graduated'; graduated_on, status_before_graduation, internship_on, internship_status; student_withdrawals). A migration that removes something production code still reads must wait
+(students.status adds 'graduated'; graduated_on, status_before_graduation, internship_on, internship_status; student_withdrawals). 031 batch history (students.batch_joined_on, status_before_withdrawal, student_batch_history + the students_batch_change trigger). A migration that removes something production code still reads must wait
 for that code's deploy, since the database is shared. Production uses the same database, so a migration is live immediately — note it in the PR.
 
 ## Git, PRs and deployment
