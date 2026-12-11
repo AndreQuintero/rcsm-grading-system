@@ -19,7 +19,7 @@ function filterHref(form: HTMLFormElement, path: string) {
   return query ? `${path}?${query}` : path;
 }
 
-// Submits the surrounding GET filter form a moment after the user stops typing (or picks a select option).
+// Submits the surrounding GET filter form a moment after the user stops typing, and at once on a click or a pick.
 export function AutoFilter() {
   const anchor = useRef<HTMLSpanElement>(null);
   const router = useRouter();
@@ -61,6 +61,8 @@ export function AutoFilter() {
       const target = event.target;
       if (!(target instanceof HTMLInputElement) || target.type === "hidden") return;
       clearTimeout(timer);
+      // A click (radio, checkbox) is a finished choice: apply it now; only typing waits for the pause.
+      if (target.type === "radio" || target.type === "checkbox") return submit();
       timer = setTimeout(submit, DELAY_MS);
       // Keep the latest text so a remount mid-request doesn't lose it.
       if (pending && pending.name === target.name) {
@@ -69,7 +71,9 @@ export function AutoFilter() {
       }
     };
     const onChange = (event: Event) => {
-      if (event.target instanceof HTMLSelectElement) {
+      // native selects, and SearchSelect's hidden input when a choice is picked
+      const target = event.target;
+      if (target instanceof HTMLSelectElement || (target instanceof HTMLInputElement && target.type === "hidden")) {
         clearTimeout(timer);
         submit();
       }
