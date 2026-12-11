@@ -33,13 +33,19 @@ CREATE TABLE IF NOT EXISTS students (
   middle_name text,
   last_name text NOT NULL,
   date_of_birth date NOT NULL,
-  status text NOT NULL CHECK (status IN ('audit', 'full_time', 'inactive')),
+  status text NOT NULL CHECK (status IN ('audit', 'full_time', 'inactive', 'graduated')),
   enrollment_date date NOT NULL,
   photo bytea,
   photo_type text,
   batch_id int REFERENCES batches(id) ON DELETE SET NULL, -- at most one batch per student
   email text, -- required by the form; NULL only for students registered before sign-in existed
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  -- Student status screen (migration 030): graduated_on stays when the student re-enrolls (badge);
+  -- status_before_graduation is what undoing the graduation restores; internship_status NULL = not completed.
+  graduated_on date,
+  status_before_graduation text CHECK (status_before_graduation IN ('audit', 'full_time', 'inactive')),
+  internship_on date,
+  internship_status text CHECK (internship_status IN ('in_progress', 'completed', 'withdrawal'))
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS students_email_key ON students (lower(email)) WHERE email IS NOT NULL;
@@ -303,3 +309,12 @@ CREATE TABLE IF NOT EXISTS exam_scores (
   PRIMARY KEY (exam_id, student_id)
 );
 CREATE INDEX IF NOT EXISTS exam_scores_student_idx ON exam_scores (student_id);
+
+-- The admin's withdrawal mark for a student in a semester (Student status screen). Keeps the semester listed for the
+-- student even after a batch change.
+CREATE TABLE IF NOT EXISTS student_withdrawals (
+  student_id int NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  academic_semester_id int NOT NULL REFERENCES academic_semesters(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (student_id, academic_semester_id)
+);

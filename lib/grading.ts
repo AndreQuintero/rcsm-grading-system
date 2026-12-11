@@ -37,12 +37,12 @@ export async function teaches(semesterId: number, subjectId: number, teacherId: 
   return Boolean(r);
 }
 
-// Students a subject grades: not inactive, in a batch bound to the subject that is still in the semester.
+// Students a subject grades: not inactive or graduated, in a batch bound to the subject that is still in the semester.
 export const gradedStudents = (semester = "$1", subject = "$2") => `
   SELECT st.*, sb.batch_id AS bound_batch FROM students st
   JOIN subject_batches sb ON sb.batch_id = st.batch_id
   JOIN academic_semester_batches ab ON ab.academic_semester_id = sb.academic_semester_id AND ab.batch_id = sb.batch_id
-  WHERE sb.academic_semester_id = ${semester} AND sb.subject_id = ${subject} AND st.status <> 'inactive'`;
+  WHERE sb.academic_semester_id = ${semester} AND sb.subject_id = ${subject} AND st.status NOT IN ('inactive', 'graduated')`;
 
 // The teacher's subjects in a semester, with how many students they grade and how many have all 4 grades.
 export async function teacherSubjects(semesterId: number, teacherId: number) {
@@ -70,7 +70,7 @@ export async function subjectGrading(semesterId: number, subjectId: number) {
     sql`SELECT b.id, b.number, b.year, b.semester,
           EXISTS (SELECT 1 FROM subject_batches sb WHERE sb.academic_semester_id = ${semesterId}
             AND sb.subject_id = ${subjectId} AND sb.batch_id = b.id) AS bound,
-          (SELECT count(*) FROM students st WHERE st.batch_id = b.id AND st.status <> 'inactive')::int AS students
+          (SELECT count(*) FROM students st WHERE st.batch_id = b.id AND st.status NOT IN ('inactive', 'graduated'))::int AS students
         FROM academic_semester_batches ab JOIN batches b ON b.id = ab.batch_id
         WHERE ab.academic_semester_id = ${semesterId}
         ORDER BY b.year, b.semester, b.number`,
@@ -207,7 +207,7 @@ export async function studentRecord(teacherId: number, studentId: number) {
   const [[st], rows] = await Promise.all([
     sql`SELECT st.id, concat_ws(' ', st.first_name, st.middle_name, st.last_name) AS name, st.email, st.status,
           date_part('year', age(current_date, st.date_of_birth))::int AS age, st.photo IS NOT NULL AS has_photo,
-          b.number, b.year, b.semester
+          b.number, b.year, b.semester, st.graduated_on::text
         FROM students st LEFT JOIN batches b ON b.id = st.batch_id WHERE st.id = ${studentId}`,
     sql.query(
       `SELECT a.sem, a.subj, sub.name AS subject, sem.year, sem.semester,
@@ -223,6 +223,7 @@ export async function studentRecord(teacherId: number, studentId: number) {
   if (!st || !rows.length) return null;
   return {
     id: st.id as number, name: st.name as string, email: (st.email as string) ?? null, status: st.status as string,
+    graduatedOn: (st.graduated_on as string) ?? null,
     age: st.age as number, hasPhoto: st.has_photo as boolean,
     batch: st.number === null ? null : batchLabel(st as { number: number; year: number; semester: number }),
     rows: rows

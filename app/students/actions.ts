@@ -6,7 +6,7 @@ import { autoBatchNote, batchPeriod } from "@/lib/batch";
 import { requireRole } from "@/lib/auth/session";
 import { syncUserFromRoleTables } from "@/lib/auth/sync";
 import { photoUpdate } from "@/lib/photo";
-import { parseStudent, studentDbError, studentValues } from "@/lib/student";
+import { GRADUATED_ON_STATUS_SCREEN, parseStudent, studentDbError, studentValues } from "@/lib/student";
 import type { StudentFormState } from "@/lib/student-queries";
 
 export async function updateStudent(id: number, _prev: StudentFormState, formData: FormData): Promise<StudentFormState> {
@@ -16,6 +16,11 @@ export async function updateStudent(id: number, _prev: StudentFormState, formDat
   if (!parsed.data) return { errors: parsed.errors, values: studentValues(formData) };
 
   const { firstName, middleName, lastName, email, dateOfBirth, status, enrollmentDate, photo } = parsed.data;
+  // Graduated can be kept here but only set on the Student status screen (it checks the semesters and internship).
+  if (status === "graduated") {
+    const [cur] = await sql`SELECT status FROM students WHERE id = ${id}`;
+    if (cur && cur.status !== "graduated") return { errors: { status: GRADUATED_ON_STATUS_SCREEN }, values: studentValues(formData) };
+  }
   // A new photo replaces the stored one; "remove" clears it; otherwise the stored photo is kept.
   const p = await photoUpdate(formData, photo);
   const period = batchPeriod(enrollmentDate);
@@ -33,7 +38,7 @@ export async function updateStudent(id: number, _prev: StudentFormState, formDat
         photo = CASE WHEN ${p.replace}::boolean THEN decode(${p.b64}::text, 'base64') ELSE photo END,
         photo_type = CASE WHEN ${p.replace}::boolean THEN ${p.type}::text ELSE photo_type END,
         batch_id = CASE
-          WHEN (SELECT batch_id FROM old) IS NULL
+          WHEN (SELECT batch_id FROM old) IS NULL AND ${status} <> 'graduated'
             AND (SELECT enrollment_date FROM old) IS DISTINCT FROM ${enrollmentDate}::date
           THEN (SELECT id FROM batches WHERE year = ${period.year} AND semester = ${period.semester})
           ELSE batch_id
@@ -42,7 +47,7 @@ export async function updateStudent(id: number, _prev: StudentFormState, formDat
       RETURNING id, batch_id
     )
     SELECT b.number, b.year, b.semester,
-      ((SELECT batch_id FROM old) IS NULL
+      ((SELECT batch_id FROM old) IS NULL AND ${status} <> 'graduated'
         AND (SELECT enrollment_date FROM old) IS DISTINCT FROM ${enrollmentDate}::date) AS attempted,
       (SELECT email FROM old) AS old_email
     FROM upd LEFT JOIN batches b ON b.id = upd.batch_id`;

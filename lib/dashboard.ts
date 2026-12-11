@@ -24,11 +24,12 @@ export async function dashboardCounts() {
       (SELECT count(*) FROM students WHERE status = 'full_time')::int AS full_time,
       (SELECT count(*) FROM students WHERE status = 'audit')::int AS audit,
       (SELECT count(*) FROM students WHERE status = 'inactive')::int AS inactive,
+      (SELECT count(*) FROM students WHERE status = 'graduated')::int AS graduated,
       (SELECT count(*) FROM teachers)::int AS teachers,
       (SELECT count(*) FROM subjects)::int AS subjects,
       (SELECT count(*) FROM admins)::int AS admins,
       (SELECT count(*) FROM users u WHERE ${USER_STATUS_SQL} = 'active')::int AS active_users`);
-  return c as { students: number; full_time: number; audit: number; inactive: number; teachers: number; subjects: number; admins: number; active_users: number };
+  return c as { students: number; full_time: number; audit: number; inactive: number; graduated: number; teachers: number; subjects: number; admins: number; active_users: number };
 }
 
 // Newest first, in time order (not registration order).
@@ -60,7 +61,7 @@ export async function semesterDetail(id: number) {
           ) ORDER BY st.last_name, st.first_name, st.id) FILTER (WHERE st.id IS NOT NULL), '[]') AS students
         FROM academic_semester_batches ab
         JOIN batches b ON b.id = ab.batch_id
-        LEFT JOIN students st ON st.batch_id = b.id AND st.status <> 'inactive'
+        LEFT JOIN students st ON st.batch_id = b.id AND st.status NOT IN ('inactive', 'graduated')
         WHERE ab.academic_semester_id = ${id}
         GROUP BY b.id ORDER BY b.year, b.semester, b.number`,
   ]);

@@ -38,7 +38,7 @@ app/
                         same-site link clicks (capture phase: <Link> preventDefaults), GET form submits, forms with
                         `data-navigates` (switch role, sign out) and startNavigationProgress() (router.push/replace callers);
                         ends when the address changed AND no `data-slot="skeleton"` is left (PPR shows the shell at once); 10 s cap
-  SiteHeader.tsx        charcoal sidebar nav (Teachers, Subjects, Students, Student records, Rankings, Pending work, Gradings, Batches, Semesters, Admins, Users); active link via usePathname in Suspense;
+  SiteHeader.tsx        charcoal sidebar nav (Teachers, Subjects, Students, Student records, Student status, Rankings, Pending work, Gradings, Batches, Semesters, Admins, Users); active link via usePathname in Suspense;
                         below md a top bar with a burger: MobileMenu (components/ui/sheet, slides in from the right) shows the
                         same SessionNav pieces (account card, links, switch role, sign out) and closes on navigation;
                         the session menu is hidden on the public sign-in pages (HideOnPublicPages, PUBLIC_PATHS in lib/auth/roles.ts,
@@ -72,6 +72,13 @@ app/
                         semesters, picker option "All semesters") (dashboard-style semester row: Calendar booking Lottie, period,
                         graded count, and the SemesterSelect pill with pathTemplate over the student's semesters, always shown; StudentHero, GradeAverages, one card per subject with grades + its teachers +
                         comment, ScoreBars + ScoreGauge, no-grades state)
+  student-status/       admin "Student status" (menu item after Student records): rankings-style hero (business-plan Lottie, stats:
+                        students, 4+ semesters completed, graduated) with name + batch (SearchSelect, "No batch") GET filters; one panel per
+                        student (10 per page): a tile per semester in time order (period, "Starts January 1st / June 1st", status pill,
+                        "Mark withdrawal"/"Remove withdrawal" with AlertDialog), padded to 4 with "Not taken yet" tiles, an Internship
+                        tile (below 4 completed semesters: "Date: Not set" and a note, no inputs; then date + status select + Save) and a Graduation tile ("Mark as graduated",
+                        disabled with the reason until allowed; "Undo graduation"). StatusControls.tsx = client buttons/forms; actions.ts
+                        (requireRole admin) → lib/student-status.ts (studentStatusList, setWithdrawal, setInternship, setGraduated)
   rankings/             admin "Rankings" (menu item after Student records). Two views (pill tabs): "By semester" (default;
                         SemesterSelect with "All semesters" (?semester=all) + each semester, ?semester=<id> = **that semester's grades only**, not
                         cumulative; default = the current or latest started semester, pickDefault) and "By batch" (?view=batch&batch=<id>…: GET form with SubjectMultiSelect over every batch, any number;
@@ -285,7 +292,7 @@ Conventions:
 - **Student records** (admin): a student's semesters = those including their batch, plus any with their grades; a
   semester's subjects = their batch bound to the subject (batch still in the semester) or graded in it — the score-records
   rule without a teacher filter. Each subject shows every teacher of it in that semester.
-- `students`: first/middle(optional)/last name, date of birth, `status` in `audit | full_time | inactive`,
+- `students`: first/middle(optional)/last name, date of birth, `status` in `audit | full_time | inactive | graduated`,
   `enrollment_date` (required for every status), optional `photo` bytea + `photo_type` (JPEG/PNG/WebP ≤ 2 MB),
   `batch_id` (nullable, `ON DELETE SET NULL`).
 - `batches`: `number`, `year` (2000–2100), `semester` (1 or 2). **`UNIQUE (year, semester)`**: a year and
@@ -307,6 +314,18 @@ Conventions:
   The list shows both timestamps in UTC; filters are name and email.
 
 - `students.email`: required by the form, nullable in the DB (older rows), unique on `lower(email)`.
+- **Student status** (migration 030, rules in `lib/student-status-shared.ts`): a student's semesters = their batch's
+  semesters + any with their grades + any with an admin withdrawal mark (`student_withdrawals`, so a withdrawn semester
+  stays after a batch change; `STUDENT_SEMESTERS` in lib/student-records.ts). Each semester: withdrawal mark → Withdrawal;
+  every subject (STUDENT_ROWS) with all 4 grades → Completed; else In progress while current/future, Not completed once
+  ended. Start date derived: 1st = Jan 1, 2nd = Jun 1. Graduation needs 4 completed semesters (`GRADUATION_SEMESTERS`)
+  and the internship completed (`students.internship_on`, `internship_status` NULL = not completed; its status is locked
+  to not completed and its date hidden below 4; setInternship refuses any change then). Graduating sets `students.status = 'graduated'`, `graduated_on` (gold
+  `GraduatedBadge` on every record hero, kept when the student re-enrolls e.g. as audit) and `status_before_graduation`
+  (undo restores it). Graduated is a 4th student status: only the Student status screen sets it (insert/update refuse a
+  switch to it; the form offers it only to a student who has it), it's in the Students/Student records filters and the
+  dashboard status bar; graduated students are left out of current classes like inactive ones (gradedStudents, batch
+  student counts, dashboard batch panels, auto batch join, batch form candidates) but kept in rankings and records.
 
 ### Sign-in (invite-only; see `lib/auth/`)
 - People exist only in the role tables. `users` (one per email, `password_hash` NULL = first sign-in pending) and
@@ -375,7 +394,7 @@ Node's `fetch` (used by the Neon driver) needs the proxy flags here; Vercel does
 NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt npx --yes tsx scripts/batches.test.ts
 ```
 
-Same prefix for `admin-grading`, `pending-work`, `rankings`, `final-grades`, `exams`, `class-work`, `passkeys`, `assignments`, `student-records`, `gradings`, `dashboard`, `students`, `teachers`, `subjects`, `batches`, `academic-semesters`, `admins`, `users`, `auth` tests and for `scripts/migrate.ts db/migrations/<file>.sql`.
+Same prefix for `student-status`, `admin-grading`, `pending-work`, `rankings`, `final-grades`, `exams`, `class-work`, `passkeys`, `assignments`, `student-records`, `gradings`, `dashboard`, `students`, `teachers`, `subjects`, `batches`, `academic-semesters`, `admins`, `users`, `auth` tests and for `scripts/migrate.ts db/migrations/<file>.sql`.
 The sign-in browser test starts its own `next start` (run `npm run build` first; emails go to a local outbox file):
 
 ```bash
@@ -415,7 +434,8 @@ semester), 006 admins, 007 auth (users, user_roles, tokens, sessions, rate limit
 the deploy that stopped reading it), 014 gradings (subject_batches, grades), 015 delete accounts whose email is in no role table, 016 new grade columns (attendance, assignments, exams), 017 drop the old grade columns (midterm, presence, final_exam;
 it also deleted the 9 old-type grade rows). 016b-clear-old-grades.sql was never run and is obsolete: it reads the dropped
 columns and would fail. 018 assignments (assignments, assignment_scores), 019 passkeys (user_passkeys, webauthn_challenges, sessions.method), 020 class work (class_meetings, class_meeting_marks), 021 assignments.meeting_id (deleted the 4 existing assignments), 022 class_meeting_marks.participation_comment, 023 assignment_scores.comment (score nullable, score-or-comment check), 024 exams (exams, exam_scores), 025 grades columns → numeric(5,2), 026 grades *_avg + edited (teacher overrides), 027 subjects.credit_hours, 028 swap semester numbers 1↔2 on batches and
-academic_semesters (the 1st semester became Jan–May; applied after the deploy of the new rule). 029 assignments.generic + unique index per meeting + subject (the admin's weekly assignment; marked the 2 existing ones). A migration that removes something production code still reads must wait
+academic_semesters (the 1st semester became Jan–May; applied after the deploy of the new rule). 029 assignments.generic + unique index per meeting + subject (the admin's weekly assignment; marked the 2 existing ones). 030 student status
+(students.status adds 'graduated'; graduated_on, status_before_graduation, internship_on, internship_status; student_withdrawals). A migration that removes something production code still reads must wait
 for that code's deploy, since the database is shared. Production uses the same database, so a migration is live immediately — note it in the PR.
 
 ## Git, PRs and deployment

@@ -84,13 +84,13 @@ export function batchDbError(e: unknown): Record<string, string> {
 }
 
 // Students who can join a batch: those in no batch yet, whatever their status (inactive students keep a batch
-// as history). When editing, the batch's own members too.
+// as history) except graduated. When editing, the batch's own members too.
 export async function eligibleStudents(batchId: number | null = null) {
   const rows = await sql`
     SELECT id, concat_ws(' ', first_name, middle_name, last_name) AS name, status,
       date_part('year', age(current_date, date_of_birth))::int AS age, photo IS NOT NULL AS has_photo
     FROM students
-    WHERE batch_id IS NULL OR batch_id = ${batchId}
+    WHERE (batch_id IS NULL AND status <> 'graduated') OR batch_id = ${batchId}
     ORDER BY last_name, first_name, id`;
   return rows.map((r) => ({
     id: r.id as number,
@@ -108,7 +108,7 @@ export async function createBatch({ number, year, semester, studentIds }: BatchI
       INSERT INTO batches (number, year, semester) VALUES (${number}, ${year}, ${semester}) RETURNING id
     ), u AS (
       UPDATE students SET batch_id = (SELECT id FROM b)
-      WHERE id = ANY(${studentIds}::int[]) AND batch_id IS NULL
+      WHERE id = ANY(${studentIds}::int[]) AND batch_id IS NULL AND status <> 'graduated'
       RETURNING id
     )
     -- Division by zero (22012) aborts the whole statement when a chosen student was not available.
@@ -125,7 +125,7 @@ export async function updateBatch(id: number, { number, year, semester, studentI
     sql`WITH u AS (
           UPDATE students SET batch_id = ${id}
           WHERE id = ANY(${studentIds}::int[])
-            AND (batch_id IS NULL OR batch_id = ${id})
+            AND ((batch_id IS NULL AND status <> 'graduated') OR batch_id = ${id})
           RETURNING id
         )
         -- Division by zero (22012) rolls the transaction back when a chosen student was not available.
