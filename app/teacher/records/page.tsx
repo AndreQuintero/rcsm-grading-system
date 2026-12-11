@@ -17,6 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { periodLabel } from "@/lib/academic-semester";
 import { RECORDS_PAGE_SIZE, requireTeacher, teacherStudentFilters, teacherStudents } from "@/lib/grading";
+import { param } from "@/lib/search-params";
 
 type SearchParams = { name?: string; batch?: string; semester?: string; page?: string };
 
@@ -36,7 +37,7 @@ export default function Page({ searchParams }: { searchParams: Promise<SearchPar
 // The session and searchParams are request-time data, so they sit under Suspense (cacheComponents).
 async function Results({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const [{ teacherId }, sp] = await Promise.all([requireTeacher(), searchParams]);
-  const name = (sp.name ?? "").trim();
+  const name = param(sp.name).trim();
   const batchId = asId(sp.batch);
   const semesterId = asId(sp.semester);
   const page = Math.max(1, parseInt(sp.page ?? "1", 10) || 1);

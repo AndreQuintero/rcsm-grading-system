@@ -17,6 +17,7 @@ import { listStudents, STUDENT_PAGE_SIZE } from "@/lib/student-queries";
 import { ConfirmDeleteButton } from "../ConfirmDeleteButton";
 import { EditLink } from "../EditLink";
 import { deleteStudent } from "./actions";
+import { param } from "@/lib/search-params";
 
 type SearchParams = { name?: string; status?: string; page?: string };
 
@@ -57,7 +58,7 @@ export default function Page({ searchParams }: { searchParams: Promise<SearchPar
 // searchParams is request-time data, so it must sit under Suspense for cacheComponents prerendering.
 async function Results({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
-  const name = (sp.name ?? "").trim();
+  const name = param(sp.name).trim();
   const status = FILTERS.some((f) => f.value && f.value === sp.status) ? sp.status! : "";
   const page = Math.max(1, parseInt(sp.page ?? "1", 10) || 1);
   const { students, total } = await listStudents({ name, status, page });

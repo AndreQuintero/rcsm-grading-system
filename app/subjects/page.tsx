@@ -15,6 +15,7 @@ import { listSubjectPage, SUBJECT_PAGE_SIZE } from "@/lib/subject";
 import { ConfirmDeleteButton } from "../ConfirmDeleteButton";
 import { EditLink } from "../EditLink";
 import { deleteSubject } from "./actions";
+import { param } from "@/lib/search-params";
 
 type SearchParams = { name?: string; page?: string };
 
@@ -44,7 +45,7 @@ export default function Page({ searchParams }: { searchParams: Promise<SearchPar
 // searchParams is request-time data, so it must sit under Suspense for cacheComponents prerendering.
 async function Results({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
-  const name = (sp.name ?? "").trim();
+  const name = param(sp.name).trim();
   const page = Math.max(1, parseInt(sp.page ?? "1", 10) || 1);
   const { subjects, total } = await listSubjectPage({ name, page });
   const pages = Math.max(1, Math.ceil(total / SUBJECT_PAGE_SIZE));

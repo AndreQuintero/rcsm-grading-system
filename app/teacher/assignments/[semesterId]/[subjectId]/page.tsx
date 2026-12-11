@@ -22,6 +22,7 @@ import { ASSIGNMENT_PAGE_SIZE } from "@/lib/assignment-shared";
 import { formatDate, isRealDate } from "@/lib/dates";
 import { requireTeacher, teaches } from "@/lib/grading";
 import { deleteAssignmentAction } from "../../actions";
+import { param } from "@/lib/search-params";
 
 type Params = { semesterId: string; subjectId: string };
 type SearchParams = { name?: string; date?: string; meeting?: string; page?: string };
@@ -40,7 +41,7 @@ async function Results({ params, searchParams }: { params: Promise<Params>; sear
   const [{ teacherId }, p, sp] = await Promise.all([requireTeacher(), params, searchParams]);
   const semesterId = Number(p.semesterId), subjectId = Number(p.subjectId);
   if (!Number.isInteger(semesterId) || !Number.isInteger(subjectId) || !(await teaches(semesterId, subjectId, teacherId))) notFound();
-  const name = (sp.name ?? "").trim();
+  const name = param(sp.name).trim();
   const date = isRealDate(sp.date ?? "") ? sp.date! : "";
   const page = Math.max(1, parseInt(sp.page ?? "1", 10) || 1);
   const meetingId = /^\d+$/.test(sp.meeting ?? "") ? Number(sp.meeting) : null;

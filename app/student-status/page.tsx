@@ -21,6 +21,7 @@ import { STUDENT_STATUS_PAGE_SIZE, studentStatusList, type StatusStudent } from 
 import { GRADUATION_SEMESTERS, graduationBlocker, PROGRESS, type Progress } from "@/lib/student-status-shared";
 import { cn } from "@/lib/utils";
 import { GraduationButton, InternshipForm, WithdrawalButton } from "./StatusControls";
+import { param } from "@/lib/search-params";
 
 type SearchParams = { name?: string; batch?: string; page?: string };
 
@@ -53,7 +54,7 @@ export default function Page({ searchParams }: { searchParams: Promise<SearchPar
 async function StudentStatus({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await requireRole("admin");
   const sp = await searchParams;
-  const name = (sp.name ?? "").trim();
+  const name = param(sp.name).trim();
   const batch = /^(\d+|none)$/.test(sp.batch ?? "") ? sp.batch! : "";
   const page = Math.max(1, parseInt(sp.page ?? "1", 10) || 1);
   const [{ students, total, stats }, batches] = await Promise.all([studentStatusList({ name, batch, page }), studentRecordBatches()]);
