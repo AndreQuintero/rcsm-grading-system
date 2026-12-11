@@ -2,7 +2,7 @@ import { sql } from "@/lib/db";
 import { syncUserFromRoleTables } from "@/lib/auth/sync";
 import { autoBatchNote, batchPeriod } from "@/lib/batch";
 import { photoBase64 } from "@/lib/photo";
-import { parseStudent, studentDbError, studentValues } from "@/lib/student";
+import { GRADUATED_ON_STATUS_SCREEN, parseStudent, studentDbError, studentValues } from "@/lib/student";
 
 export type StudentFormState = {
   errors?: Record<string, string>;
@@ -12,7 +12,7 @@ export type StudentFormState = {
 
 export const STUDENT_PAGE_SIZE = 10;
 
-// name matches any part of "first middle last" (case-insensitive); status is "", "full_time" or "audit".
+// name matches any part of "first middle last" (case-insensitive); status is "" or one status.
 // The photo is never selected here, so listing stays light.
 export async function listStudents({ name = "", status = "", page = 1 }: { name?: string; status?: string; page?: number }) {
   const rows = await sql`
@@ -39,6 +39,7 @@ export async function getStudent(id: number) {
 export async function insertStudent(formData: FormData): Promise<StudentFormState> {
   const parsed = parseStudent(formData);
   if (!parsed.data) return { errors: parsed.errors, values: studentValues(formData) };
+  if (parsed.data.status === "graduated") return { errors: { status: GRADUATED_ON_STATUS_SCREEN }, values: studentValues(formData) };
 
   const { firstName, middleName, lastName, email, dateOfBirth, status, enrollmentDate, photo } = parsed.data;
   const photoB64 = await photoBase64(photo);

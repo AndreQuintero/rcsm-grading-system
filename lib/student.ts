@@ -7,8 +7,12 @@ export const STATUSES = {
   audit: "Audit",
   full_time: "Full time",
   inactive: "Inactive",
+  graduated: "Graduated",
 } as const;
 export type Status = keyof typeof STATUSES;
+
+// Graduated is set only on the Student status screen (it needs 4 completed semesters and the internship).
+export const GRADUATED_ON_STATUS_SCREEN = "Mark a graduation on the Student status screen.";
 
 export type StudentInput = {
   firstName: string;
