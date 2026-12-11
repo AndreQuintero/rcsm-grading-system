@@ -18,6 +18,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { requireRole } from "@/lib/auth/session";
 import { STATUSES } from "@/lib/student";
 import { listStudentRecords, STUDENT_RECORDS_PAGE_SIZE, studentRecordBatches } from "@/lib/student-records";
+import { param } from "@/lib/search-params";
 
 type SearchParams = { name?: string; email?: string; batch?: string; status?: string; page?: string };
 
@@ -37,8 +38,8 @@ export default function Page({ searchParams }: { searchParams: Promise<SearchPar
 async function Results({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await requireRole("admin");
   const sp = await searchParams;
-  const name = (sp.name ?? "").trim();
-  const email = (sp.email ?? "").trim();
+  const name = param(sp.name).trim();
+  const email = param(sp.email).trim();
   const batch = /^(\d+|none)$/.test(sp.batch ?? "") ? sp.batch! : "";
   const status = sp.status && sp.status in STATUSES ? sp.status : "";
   const page = Math.max(1, parseInt(sp.page ?? "1", 10) || 1);

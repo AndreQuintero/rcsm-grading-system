@@ -152,6 +152,13 @@ const one = async (id: number) => (await studentStatusList({ name: "statustest" 
     assert.deepEqual(t.semesters.map((x) => x.batch), [A, A, C, C, C]);
     assert.equal(t.completed, 4);
     assert.equal(t.internship.locked, false);
+    // two withdrawals in this stint: removing one keeps him inactive, removing the last restores him
+    assert.equal(await setWithdrawal(tim, cs[2], true), null);
+    assert.equal(await setWithdrawal(tim, cs[3], true), null);
+    assert.equal(await setWithdrawal(tim, cs[3], false), null);
+    assert.equal((await one(tim)).status, "inactive", "another withdrawal of this stint remains");
+    assert.equal(await setWithdrawal(tim, cs[2], false), null);
+    assert.equal((await one(tim)).status, "full_time", "the old mark from before his return doesn't block it");
     // removing the old mark while he's active leaves his status alone
     assert.equal(await setWithdrawal(tim, sems[1], false), null);
     assert.equal((await one(tim)).status, "full_time");

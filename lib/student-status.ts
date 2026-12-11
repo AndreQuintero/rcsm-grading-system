@@ -103,8 +103,11 @@ export async function setWithdrawal(studentId: number, semesterId: number, on: b
   } else {
     await sql.transaction([
       sql`DELETE FROM student_withdrawals WHERE student_id = ${studentId} AND academic_semester_id = ${semesterId}`,
-      sql`UPDATE students SET status = status_before_withdrawal, status_before_withdrawal = NULL
-        WHERE id = ${studentId} AND status = 'inactive' AND status_before_withdrawal IS NOT NULL`,
+      // restore only once no withdrawal of the current stint is left (one from before a return doesn't count)
+      sql.query(`UPDATE students st SET status = status_before_withdrawal, status_before_withdrawal = NULL
+        WHERE st.id = $1 AND st.status = 'inactive' AND st.status_before_withdrawal IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM student_withdrawals w JOIN academic_semesters a ON a.id = w.academic_semester_id
+            WHERE w.student_id = st.id AND (st.batch_joined_on IS NULL OR ${SEMESTER_KEY("a")} >= ${DATE_KEY("st.batch_joined_on")}))`, [studentId]),
     ]);
   }
   if (s.email) await syncUserFromRoleTables(s.email);

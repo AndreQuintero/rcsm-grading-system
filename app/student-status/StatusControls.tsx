@@ -18,6 +18,14 @@ const report = (r: Result) => {
   if (r.error) toast.error(r.error);
   else toast.success(r.message);
 };
+// Runs an action and reports it, also when it throws (network, server error).
+const attempt = async (run: () => Promise<Result>) => {
+  try {
+    report(await run());
+  } catch {
+    report({ error: "Something went wrong. Try again." });
+  }
+};
 
 // A small button that asks before running a status change.
 function Confirm({ trigger, title, text, confirm, run }: { trigger: ReactNode; title: string; text: ReactNode; confirm: string; run: () => Promise<Result> }) {
@@ -33,7 +41,7 @@ function Confirm({ trigger, title, text, confirm, run }: { trigger: ReactNode; t
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel type="button" disabled={pending}>Cancel</AlertDialogCancel>
-          <Button disabled={pending} onClick={() => start(async () => { const r = await run(); setOpen(false); report(r); })}>
+          <Button disabled={pending} onClick={() => start(async () => { await attempt(run); setOpen(false); })}>
             {pending ? "Saving…" : confirm}
           </Button>
         </AlertDialogFooter>
@@ -73,7 +81,7 @@ export function InternshipForm({ studentId, on, status }: { studentId: number; o
       onSubmit={(e) => {
         e.preventDefault();
         const fd = new FormData(e.currentTarget);
-        start(async () => report(await internshipAction(studentId, fd)));
+        start(() => attempt(() => internshipAction(studentId, fd)));
       }}
     >
       <div className="flex flex-col gap-1.5">
