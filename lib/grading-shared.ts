@@ -25,6 +25,17 @@ export function gradeTotal(g: Partial<Grades>) {
   return { total: Math.round(given.reduce((a, b) => a + b, 0) * 100) / 100, given: given.length };
 }
 
+// The transcript's remark for a subject's total out of 100; a subject without all 4 grades is incomplete (INC).
+export const GRADE_SCALE = [
+  { min: 90, remark: "Outstanding", range: "90–100" },
+  { min: 85, remark: "Very satisfactory", range: "85–89" },
+  { min: 80, remark: "Satisfactory", range: "80–84" },
+  { min: 75, remark: "Passed", range: "75–79" },
+  { min: 0, remark: "Failed", range: "74 and below" },
+] as const;
+export const gradeRemark = (total: number, given: number) =>
+  given < GRADE_TYPES.length ? "Incomplete" : GRADE_SCALE.find((s) => total >= s.min)!.remark;
+
 // A typed grade: 0–25 with at most 2 decimals, else null.
 export const asGrade = (raw: string) => (/^\d{1,2}(\.\d{1,2})?$/.test(raw.trim()) && Number(raw) <= GRADE_MAX ? Number(raw) : null);
 export const GRADE_ERROR = `Enter a number from 0 to ${GRADE_MAX} with at most 2 decimals, or leave it empty to use the average.`;

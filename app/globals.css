@@ -116,7 +116,8 @@
    animations, and no card split across two pages. Navigation and buttons carry print:hidden. */
 @media print {
   @page {
-    margin: 14mm;
+    size: A4;
+    margin: 10mm;
   }
   * {
     -webkit-print-color-adjust: exact;
